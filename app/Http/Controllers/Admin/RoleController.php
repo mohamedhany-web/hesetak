@@ -65,7 +65,7 @@ class RoleController extends Controller
         ]);
 
         $permIds = array_map('intval', $validated['permissions'] ?? []);
-        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($permIds));
+        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($permIds, $role));
 
         return redirect()
             ->route('admin.roles.index')
@@ -146,7 +146,7 @@ class RoleController extends Controller
         ]);
 
         $permIds = array_map('intval', $validated['permissions'] ?? []);
-        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($permIds));
+        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($permIds, $role));
 
         return redirect()
             ->route('admin.roles.index')
@@ -183,7 +183,7 @@ class RoleController extends Controller
         ]);
 
         $ids = array_map('intval', $validated['permissions'] ?? []);
-        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($ids));
+        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($ids, $role));
 
         return redirect()
             ->route('admin.roles.show', $role)
@@ -191,18 +191,28 @@ class RoleController extends Controller
     }
 
     /**
-     * صلاحية لوحة التحكم (view.dashboard) تُربَط تلقائياً بكل دور؛ باقي الصلاحيات تُحدَّد يدوياً.
+     * view.dashboard دائماً؛ admin.access لأدوار لوحة الإدارة (غير أدوار المعلم/الطالب)
+     * حتى تُفعَّل الصلاحيات المحددة فعلياً داخل /admin.
      *
      * @param  array<int, int|string>  $ids
      * @return array<int, int>
      */
-    private function permissionIdsAlwaysIncludeDashboard(array $ids): array
+    private function permissionIdsAlwaysIncludeDashboard(array $ids, ?Role $role = null): array
     {
-        $dashboardId = Permission::where('name', 'view.dashboard')->value('id');
         $ids = array_map('intval', array_filter($ids, static fn ($v) => $v !== null && $v !== ''));
 
+        $dashboardId = Permission::where('name', 'view.dashboard')->value('id');
         if ($dashboardId) {
             $ids[] = (int) $dashboardId;
+        }
+
+        $portalOnly = ['instructor', 'student', 'teacher'];
+        $isPortalRole = $role && in_array((string) $role->name, $portalOnly, true);
+        if (! $isPortalRole && $ids !== []) {
+            $adminAccessId = Permission::where('name', 'admin.access')->value('id');
+            if ($adminAccessId) {
+                $ids[] = (int) $adminAccessId;
+            }
         }
 
         return array_values(array_unique($ids));

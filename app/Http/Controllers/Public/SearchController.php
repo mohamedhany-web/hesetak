@@ -24,6 +24,9 @@ class SearchController extends Controller
         $isRtl = $locale === 'ar';
         $tokens = $this->tokens($q);
         $parsed = $this->parseCatalogIntent($tokens);
+        $searchTokens = $parsed['content_tokens'] !== []
+            ? $parsed['content_tokens']
+            : $tokens;
 
         $instructors = collect();
         $packages = collect();
@@ -35,12 +38,12 @@ class SearchController extends Controller
             if (Schema::hasTable('instructor_profiles')) {
                 $instructors = InstructorProfile::query()
                     ->approved()
-                    ->where(function (Builder $query) use ($tokens) {
-                        $this->requireAllTokens($query, $tokens, ['headline', 'skills']);
-                        $query->orWhereHas('user', function (Builder $userQuery) use ($tokens) {
+                    ->where(function (Builder $query) use ($searchTokens) {
+                        $this->requireAllTokens($query, $searchTokens, ['headline', 'skills']);
+                        $query->orWhereHas('user', function (Builder $userQuery) use ($searchTokens) {
                             $userQuery->whereIn('role', ['instructor', 'teacher'])
                                 ->where('is_active', true);
-                            $this->requireAllTokens($userQuery, $tokens, ['name']);
+                            $this->requireAllTokens($userQuery, $searchTokens, ['name']);
                         });
                     })
                     ->with(['user:'.implode(',', PublicInstructorDirectory::userSelect())])
@@ -48,21 +51,18 @@ class SearchController extends Controller
                     ->get();
             }
 
-            if (Schema::hasTable('service_packages')) {
+            if (Schema::hasTable('service_packages') && $parsed['content_tokens'] !== []) {
                 $packages = ServicePackage::query()
                     ->storefront()
                     ->when($parsed['curriculum_type'], fn ($q) => $q->where(function ($inner) use ($parsed) {
                         $inner->whereNull('curriculum_type')->orWhere('curriculum_type', $parsed['curriculum_type']);
                     }))
-                    ->when($parsed['year_id'], fn ($q) => $q->where('academic_year_id', $parsed['year_id']))
+                    ->when($parsed['year_id'], fn ($q) => $q->where(function ($inner) use ($parsed) {
+                        $inner->whereNull('academic_year_id')
+                            ->orWhere('academic_year_id', $parsed['year_id']);
+                    }))
                     ->where(function (Builder $query) use ($parsed) {
-                        $content = $parsed['content_tokens'];
-                        if ($content === []) {
-                            $query->whereRaw('1=1');
-
-                            return;
-                        }
-                        $this->requireAnyToken($query, $content, ['name', 'tagline']);
+                        $this->requireAnyToken($query, $parsed['content_tokens'], ['name', 'tagline']);
                     })
                     ->orderByDesc('units_count')
                     ->limit(8)
@@ -72,26 +72,20 @@ class SearchController extends Controller
             if (Schema::hasTable('advanced_courses')) {
                 $courses = AdvancedCourse::query()
                     ->where('is_active', true)
-                    ->where(function (Builder $query) use ($tokens) {
-                        $this->requireAllTokens($query, $tokens, ['title', 'category']);
+                    ->where(function (Builder $query) use ($searchTokens) {
+                        $this->requireAllTokens($query, $searchTokens, ['title', 'category']);
                     })
                     ->limit(8)
                     ->get(['id', 'title', 'thumbnail', 'level', 'duration_hours', 'category', 'language']);
             }
 
-            if (Schema::hasTable('academic_subjects')) {
+            if (Schema::hasTable('academic_subjects') && $parsed['content_tokens'] !== []) {
                 $subjects = AcademicSubject::query()
                     ->active()
                     ->when($parsed['curriculum_type'], fn ($q) => $q->forCurriculumType($parsed['curriculum_type']))
                     ->when($parsed['year_id'], fn ($q) => $q->forYear($parsed['year_id']))
                     ->where(function (Builder $query) use ($parsed) {
-                        $content = $parsed['content_tokens'];
-                        if ($content === []) {
-                            $query->whereRaw('1=1');
-
-                            return;
-                        }
-                        $this->requireAnyToken($query, $content, ['name']);
+                        $this->requireAnyToken($query, $parsed['content_tokens'], ['name']);
                     })
                     ->with('academicYear:id,name')
                     ->limit(12)
@@ -102,9 +96,8 @@ class SearchController extends Controller
                 $years = AcademicYear::query()
                     ->publicCatalog()
                     ->when($parsed['curriculum_type'], fn ($q) => $q->forCurriculumType($parsed['curriculum_type']))
-                    ->where(function (Builder $query) use ($parsed, $tokens) {
-                        $content = $parsed['content_tokens'] !== [] ? $parsed['content_tokens'] : $tokens;
-                        $this->requireAnyToken($query, $content, ['name', 'tagline']);
+                    ->where(function (Builder $query) use ($searchTokens) {
+                        $this->requireAnyToken($query, $searchTokens, ['name', 'tagline']);
                     })
                     ->ordered()
                     ->limit(8)
@@ -148,7 +141,7 @@ class SearchController extends Controller
     private function parseCatalogIntent(array $tokens): array
     {
         $stop = [
-            'منهج', 'مادة', 'مرحلة', 'صف', 'دراسي', 'دراسية', 'في', 'على', 'مع',
+            'منهج', 'مادة', 'مرحلة', 'صف', 'الصف', 'دراسي', 'دراسية', 'في', 'على', 'مع', 'ال',
             'curriculum', 'subject', 'stage', 'grade', 'for', 'the', 'and',
         ];
         $curriculumType = null;
@@ -174,7 +167,6 @@ class SearchController extends Controller
                     $curriculumType = (string) $key;
                     break 2;
                 }
-                // تطابق جزئي للكلمات الطويلة مثل "سعودي" داخل "منهج سعودي"
                 foreach ($tokens as $token) {
                     if (mb_strlen($token) >= 3 && (str_contains($alias, $token) || str_contains($token, $alias))) {
                         $curriculumType = (string) $key;
@@ -186,24 +178,40 @@ class SearchController extends Controller
 
         if (Schema::hasTable('academic_years')) {
             $years = AcademicYear::query()->publicCatalog()->ordered()->get(['id', 'name', 'slug']);
+            $bestScore = 0;
+            $bestYearId = null;
             foreach ($years as $year) {
                 $name = mb_strtolower((string) $year->name);
                 $nameStem = $this->arabicTokenStem($name);
+                $score = 0;
                 foreach ($tokens as $token) {
                     if (mb_strlen($token) < 3) {
                         continue;
                     }
                     $tokenStem = $this->arabicTokenStem($token);
-                    if (
-                        str_contains($name, $token)
-                        || str_contains($name, $tokenStem)
-                        || ($tokenStem !== '' && str_contains($nameStem, $tokenStem))
-                        || ($tokenStem !== '' && str_contains($tokenStem, $nameStem) && mb_strlen($nameStem) >= 4)
-                    ) {
-                        $yearId = (int) $year->id;
-                        break 2;
+                    if ($name === $token || $nameStem === $tokenStem) {
+                        $score += 10;
+                    } elseif (str_contains($name, $token) || str_contains($name, $tokenStem)) {
+                        $score += max(3, mb_strlen($tokenStem));
+                    } elseif ($tokenStem !== '' && str_contains($nameStem, $tokenStem)) {
+                        $score += max(2, mb_strlen($tokenStem));
                     }
                 }
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $bestYearId = (int) $year->id;
+                }
+            }
+            if ($bestScore >= 3) {
+                $yearId = $bestYearId;
+            }
+        }
+
+        $yearTokenStems = [];
+        if ($yearId && Schema::hasTable('academic_years')) {
+            $yearName = AcademicYear::query()->whereKey($yearId)->value('name');
+            if ($yearName) {
+                $yearTokenStems[] = $this->arabicTokenStem(mb_strtolower((string) $yearName));
             }
         }
 
@@ -222,6 +230,10 @@ class SearchController extends Controller
                 }
             }
             if ($isCurriculumAlias) {
+                continue;
+            }
+            $tokenStem = $this->arabicTokenStem($token);
+            if ($yearTokenStems !== [] && in_array($tokenStem, $yearTokenStems, true)) {
                 continue;
             }
             $remaining[] = $token;
@@ -261,7 +273,7 @@ class SearchController extends Controller
     private function requireAnyToken(Builder $query, array $tokens, array $columns): void
     {
         $query->where(function (Builder $outer) use ($tokens, $columns) {
-            foreach ($tokens as $ti => $token) {
+            foreach ($tokens as $token) {
                 $like = '%'.$token.'%';
                 $outer->orWhere(function (Builder $inner) use ($like, $columns) {
                     foreach ($columns as $i => $column) {
@@ -282,7 +294,6 @@ class SearchController extends Controller
         $value = trim(mb_strtolower($value));
         $value = preg_replace('/^ال/u', '', $value) ?: $value;
         $value = preg_replace('/[ًٌٍَُِّْ]/u', '', $value) ?: $value;
-        // جمع/تأنيث شائع في أسماء المراحل
         $value = preg_replace('/ة$/u', '', $value) ?: $value;
         $value = preg_replace('/يات$/u', 'ي', $value) ?: $value;
         $value = preg_replace('/ية$/u', 'ي', $value) ?: $value;

@@ -345,6 +345,8 @@ class ClassroomController extends Controller
             if (! $meeting->ended_at) {
                 $meeting->update(['ended_at' => now()]);
             }
+            // إكمال حصة 1:1 المرتبطة حتى عند الإغلاق بسبب انتهاء المهلة (وليس زر الإنهاء فقط).
+            $this->completeLinkedOneToOneIfNeeded($meeting);
             $back = request()->routeIs('instructor.*')
                 ? route('instructor.consultations.index')
                 : route('dashboard');

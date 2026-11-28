@@ -147,6 +147,11 @@ class InstructorAgreementController extends Controller
         if (\Illuminate\Support\Facades\Schema::hasColumn('instructor_agreements', 'course_percentage')) {
             $payload['course_percentage'] = $isCoursePercentage ? (float) $request->course_percentage : null;
         }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('instructor_agreements', 'salary_per_session')
+            && ! $isCoursePercentage
+            && ! $isConsultation) {
+            $payload['salary_per_session'] = (float) ($request->rate ?? 0);
+        }
 
         try {
             $agreement = InstructorAgreement::create($payload);
@@ -241,6 +246,11 @@ class InstructorAgreementController extends Controller
         }
         if (\Illuminate\Support\Facades\Schema::hasColumn('instructor_agreements', 'course_percentage')) {
             $payload['course_percentage'] = $isCoursePercentage ? (float) $request->course_percentage : null;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('instructor_agreements', 'salary_per_session')
+            && ! $isCoursePercentage
+            && ! $isConsultation) {
+            $payload['salary_per_session'] = (float) ($request->rate ?? 0);
         }
 
         try {

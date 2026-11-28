@@ -1003,11 +1003,25 @@ class OneToOneSessionService
             })
             // سعر حصة فقط: «سعر الساعة/الحصة» أو سعر حصة صريح — وليس راتباً شهرياً أو سعر كورس.
             ->where(function ($q) {
-                $q->where('type', 'hourly_rate')->orWhere('salary_per_session', '>', 0);
+                $q->where('type', 'hourly_rate')
+                    ->orWhere('type', 'per_session')
+                    ->orWhere('salary_per_session', '>', 0)
+                    ->orWhere('rate', '>', 0);
             })
             ->latest('start_date')
             ->latest('id')
             ->first();
+    }
+
+    /** مبلغ مستحق الحصة من الاتفاقية (salary_per_session إن > 0 وإلا rate). */
+    public static function perSessionEarningAmount(\App\Models\InstructorAgreement $agreement): float
+    {
+        $perSession = (float) ($agreement->salary_per_session ?? 0);
+        if ($perSession > 0) {
+            return $perSession;
+        }
+
+        return (float) ($agreement->rate ?? 0);
     }
 
     /**
@@ -1024,7 +1038,8 @@ class OneToOneSessionService
             return false;
         }
 
-        $amount = (float) ($agreement->salary_per_session ?: $agreement->rate ?: 0);
+        // لا تستخدم ?: على salary_per_session — قيمة "0.00" نصاً تُعتبر truthy وتُصفّر المبلغ.
+        $amount = self::perSessionEarningAmount($agreement);
         if ($amount <= 0 || self::hasAccruedEarning($session)) {
             return false;
         }

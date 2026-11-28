@@ -86,6 +86,18 @@
         </div>
     @endif
 
+    @php
+        $rolesMissingAdminAccess = $user->roles
+            ->filter(fn ($r) => ! in_array($r->name, ['instructor', 'student', 'teacher'], true))
+            ->filter(fn ($r) => ! $r->permissions->contains('name', 'admin.access'));
+    @endphp
+    @if($rolesMissingAdminAccess->isNotEmpty())
+        <div class="p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 text-sm">
+            <p class="font-bold"><i class="fas fa-lock mr-1"></i> صلاحيات الدور غير مفعّلة في الأدمن</p>
+            <p class="mt-1">الدور/الأدوار التالية بلا صلاحية <code>admin.access</code> لذلك لن يدخل المستخدم لوحة الإدارة ولن تُطبَّق بقية الصلاحيات: {{ $rolesMissingAdminAccess->pluck('display_name')->join('، ') }}. افتح الدور من «الأدوار» واحفظ الصلاحيات مرة أخرى (يُضاف دخول الأدمن تلقائياً).</p>
+        </div>
+    @endif
+
     <!-- إدارة الأدوار -->
     <div class="bg-surface rounded-xl shadow-soft border border-line">
         <div class="p-6 border-b border-line">

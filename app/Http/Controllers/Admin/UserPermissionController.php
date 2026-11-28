@@ -32,10 +32,10 @@ class UserPermissionController extends Controller
      */
     public function show(User $user)
     {
-        $user->loadMissing(['roles']);
+        $user->loadMissing(['roles.permissions']);
 
         // الحصول على جميع الصلاحيات (من الأدوار + المباشرة)
-        $rolePermissions = $user->roles()->with('permissions')->get()
+        $rolePermissions = $user->roles
             ->pluck('permissions')->flatten()->unique('id');
         
         $directPermissions = $user->directPermissions()->get();

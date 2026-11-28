@@ -56,7 +56,7 @@
         <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'المراحل' : 'Stages' }}</h2>
         <div class="mc-pric-subjects" style="margin-bottom:1.5rem">
           @foreach($years as $year)
-            <a class="mc-pric-chip" href="{{ route('public.pricing', ['year' => $year->id]) }}#mc-pricing-storefront">{{ \App\Support\LocalizedCatalogLabel::text($year->name) }}</a>
+            <a class="mc-pric-chip" href="{{ route('public.pricing', array_filter(['year' => $year->id, 'curriculum_type' => $resolvedCurriculum ?? null])) }}#mc-pricing-storefront">{{ \App\Support\LocalizedCatalogLabel::text($year->name) }}</a>
           @endforeach
         </div>
       @endif
@@ -65,7 +65,11 @@
         <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'المواد' : 'Subjects' }}</h2>
         <div class="mc-pric-subjects" style="margin-bottom:1.5rem">
           @foreach($subjects as $subject)
-            <a class="mc-pric-chip" href="{{ route('public.pricing', array_filter(['year' => $subject->academic_year_id, 'subject' => $subject->id])) }}#mc-pricing-storefront">
+            <a class="mc-pric-chip" href="{{ route('public.pricing', array_filter([
+              'year' => $subject->academic_year_id ?: ($resolvedYearId ?? null),
+              'subject' => $subject->id,
+              'curriculum_type' => $subject->curriculum_type ?: ($resolvedCurriculum ?? null),
+            ])) }}#mc-pricing-storefront">
               {{ \App\Support\LocalizedCatalogLabel::text($subject->name) }}
               @if($subject->academicYear)
                 · {{ \App\Support\LocalizedCatalogLabel::text($subject->academicYear->name) }}
@@ -79,8 +83,17 @@
         <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'الباقات' : 'Packages' }}</h2>
         <ul class="mc-list" style="margin-bottom:1.5rem;list-style:none;padding:0;display:grid;gap:.75rem">
           @foreach($packages as $package)
+            @php
+              $pkgYear = $package->academic_year_id ?: ($resolvedYearId ?? null);
+              $pkgSubject = $package->academic_subject_id;
+              $pkgQuery = http_build_query(array_filter([
+                'year' => $pkgYear,
+                'subject' => $pkgSubject,
+                'curriculum' => $resolvedCurriculum ?? null,
+              ]));
+            @endphp
             <li>
-              <a href="{{ route('public.service-packages.checkout', $package) }}?year={{ $package->academic_year_id }}&subject={{ $package->academic_subject_id }}" class="mc-btn mc-btn--md mc-btn--soft" style="justify-content:space-between;width:100%">
+              <a href="{{ route('public.package-booking.teachers', $package) }}{{ $pkgQuery ? '?'.$pkgQuery : '' }}" class="mc-btn mc-btn--md mc-btn--soft" style="justify-content:space-between;width:100%">
                 <span>{{ $package->name }}</span>
                 <span>{{ (int) $package->units_count }} {{ $isRtl ? 'حصص' : 'sessions' }}</span>
               </a>
