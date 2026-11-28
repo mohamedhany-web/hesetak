@@ -76,7 +76,10 @@ class PopupAd extends Model
         return [trim((string) $this->page_key) ?: self::PAGE_HOME];
     }
 
-    public function scopeForPage($query, ?string $pageKey)
+    /**
+     * لا تُسمَّى forPage — يتعارض مع forPage() الخاصة بالترقيم (paginate).
+     */
+    public function scopeForPageKey($query, ?string $pageKey)
     {
         $pageKey = $pageKey ?: self::PAGE_HOME;
         $hasPageKeys = \Illuminate\Support\Facades\Schema::hasColumn('popup_ads', 'page_keys');

@@ -59,16 +59,13 @@
         </ul>
       @endif
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:.5rem">
-      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--primary">{{ $isRtl ? 'استكمال الشراء' : 'Continue checkout' }} ({{ (int) ($cartCount ?? 0) }})</a>
-      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--outline">{{ $isRtl ? 'السلة' : 'Cart' }}</a>
-    </div>
   </div>
 </section>
 
 <section class="mc-section">
   <div class="mc-container" style="display:grid;gap:1.25rem;grid-template-columns:minmax(220px,280px) 1fr">
-    <aside class="mc-card" style="padding:1rem;align-self:start">
+    <div style="display:grid;gap:.75rem;align-self:start">
+    <aside class="mc-card" style="padding:1rem">
       <h2 class="mc-title" style="font-size:1rem">{{ $isRtl ? 'المنهج / المرحلة / المادة' : 'Curriculum / stage / subject' }}</h2>
       <form method="get" id="pkg-booking-filters" style="display:grid;gap:.75rem;margin-top:.75rem">
         <label class="mc-field">{{ $isRtl ? 'نوع المنهج' : 'Curriculum' }}
@@ -145,6 +142,11 @@
         <p>{{ $isRtl ? 'الإجمالي' : 'Total' }}: <strong>{{ format_money($totalPrice, 2) }}</strong></p>
       </div>
     </aside>
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--primary">{{ $isRtl ? 'استكمال الشراء' : 'Continue checkout' }} ({{ (int) ($cartCount ?? 0) }})</a>
+      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--outline">{{ $isRtl ? 'السلة' : 'Cart' }}</a>
+    </div>
+    </div>
 
     <div id="pbt-main">
       @if($isMixed)

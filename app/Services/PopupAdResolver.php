@@ -18,7 +18,7 @@ class PopupAdResolver
         $views = self::viewsFromCookie($request);
         $query = PopupAd::query()->activeNow();
         if (Schema::hasColumn('popup_ads', 'page_key')) {
-            $query->forPage($pageKey);
+            $query->forPageKey($pageKey);
         }
 
         // أول إعلان نشط لم يستنفد زائر هذا الجهاز مرات ظهوره (max_views_per_visitor).

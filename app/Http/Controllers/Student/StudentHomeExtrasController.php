@@ -938,7 +938,7 @@ class StudentHomeExtrasController extends Controller
                 'title' => $lecture->title,
                 'meta' => $lecture->course?->title,
                 'at' => $lecture->scheduled_at,
-                'open_url' => route('my-courses.lectures.show', [$lecture->course_id, $lecture->id]),
+                'open_url' => route('my-courses.learn', $lecture->course_id).'?lecture='.$lecture->id,
             ];
             break;
         }

@@ -126,6 +126,12 @@
              else if (d.type === 'exam' && d.id) _learnComp.loadExam(d.id);
              else if (d.type === 'assignment' && d.id) _learnComp.loadAssignment(d.id);
          });
+         @if(!empty($initialLectureId))
+         $nextTick(() => loadLecture({{ (int) $initialLectureId }}));
+         @else
+         const _lectureQuery = new URLSearchParams(window.location.search).get('lecture');
+         if (_lectureQuery) $nextTick(() => loadLecture(parseInt(_lectureQuery, 10)));
+         @endif
      ">
 
     <div x-show="!focusMode">
@@ -246,22 +252,7 @@
                 @endif
 
                 @php
-                    $linkedLectureIds = collect();
-                    if (isset($sections)) {
-                        foreach ($sections as $sec) {
-                            foreach (($sec->activeItems ?? $sec->items ?? collect()) as $ci) {
-                                if (($ci->item_type ?? '') === \App\Models\Lecture::class || ($ci->item_type ?? '') === 'lecture') {
-                                    $linkedLectureIds->push((int) ($ci->item_id ?? 0));
-                                }
-                                if ($ci->item && $ci->item instanceof \App\Models\Lecture) {
-                                    $linkedLectureIds->push((int) $ci->item->id);
-                                }
-                            }
-                        }
-                    }
-                    $orphanLectures = ($course->lectures ?? collect())->filter(
-                        fn ($lec) => ! $linkedLectureIds->contains((int) $lec->id)
-                    )->values();
+                    $orphanLectures = $orphanLectures ?? collect();
                 @endphp
 
                 @if($orphanLectures->isNotEmpty())

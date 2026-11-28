@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Support\AttachesCourseCurriculumItems;
+use App\Models\Lecture;
 use App\Models\LectureMaterial;
 use App\Models\LectureVideoQuestion;
 use App\Models\LectureVideoQuestionAnswer;
@@ -88,6 +89,8 @@ class MyCourseController extends Controller
             }])
             ->orderBy('order')
             ->get();
+
+        $this->hydrateCurriculumLectureItems($sections);
 
         // تحميل تقدم الدروس والأنماط والامتحانات والواجبات في العناصر
         foreach ($sections as $section) {
@@ -201,6 +204,8 @@ class MyCourseController extends Controller
             ->get();
 
         // تحميل تقدم الدروس والأنماط والامتحانات في العناصر
+        $this->hydrateCurriculumLectureItems($allSections);
+
         foreach ($allSections as $section) {
             foreach ($section->activeItems as $curriculumItem) {
                 if ($curriculumItem->item instanceof \App\Models\CourseLesson) {
@@ -215,7 +220,7 @@ class MyCourseController extends Controller
                     $curriculumItem->item->load(['submissions' => function ($q) use ($user) {
                         $q->where('student_id', $user->id);
                     }]);
-                } elseif ($curriculumItem->item instanceof \App\Models\Lecture) {
+                } elseif ($curriculumItem->item instanceof Lecture) {
                     $curriculumItem->item->load(['watchProgress' => function ($q) use ($user) {
                         $q->where('user_id', $user->id);
                     }]);
@@ -239,6 +244,16 @@ class MyCourseController extends Controller
         // تجميع المحاضرات حسب الدرس (للتوافق مع الكود القديم)
         $lecturesByLesson = $course->lectures->groupBy('course_lesson_id');
 
+        $linkedLectureIds = $this->linkedLectureIdsFromSections($allSections);
+        $orphanLectures = $course->lectures
+            ->filter(fn (Lecture $lec) => ! $linkedLectureIds->contains((int) $lec->id))
+            ->values();
+
+        $initialLectureId = (int) $request->query('lecture', 0);
+        if ($initialLectureId > 0 && ! $course->lectures->contains('id', $initialLectureId)) {
+            $initialLectureId = 0;
+        }
+
         // جلب الاختبارات المرتبة حسب الموضع في السايدبار
         $sidebarExams = \App\Models\AdvancedExam::where('advanced_course_id', $course->id)
             ->where('is_active', true)
@@ -260,8 +275,52 @@ class MyCourseController extends Controller
             'sectionDescriptions',
             'sidebarExams',
             'lesson',
-            'nextItemByLectureId'
+            'nextItemByLectureId',
+            'orphanLectures',
+            'initialLectureId'
         ));
+    }
+
+    /**
+     * استعادة ربط عنصر المنهج بالمحاضرة عند فشل morphTo (مثلاً item_type قديم).
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\CourseSection>  $sections
+     */
+    private function hydrateCurriculumLectureItems($sections): void
+    {
+        foreach ($sections as $section) {
+            foreach ($section->activeItems as $curriculumItem) {
+                if ($curriculumItem->item instanceof Lecture || ! $curriculumItem->item_id) {
+                    continue;
+                }
+                $type = (string) ($curriculumItem->item_type ?? '');
+                if ($type !== Lecture::class && $type !== 'lecture' && ! str_ends_with($type, 'Lecture')) {
+                    continue;
+                }
+                $lecture = Lecture::query()->find($curriculumItem->item_id);
+                if ($lecture) {
+                    $curriculumItem->setRelation('item', $lecture);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\CourseSection>  $sections
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function linkedLectureIdsFromSections($sections)
+    {
+        $ids = collect();
+        foreach ($sections as $section) {
+            foreach ($section->activeItems as $curriculumItem) {
+                if ($curriculumItem->item instanceof Lecture) {
+                    $ids->push((int) $curriculumItem->item->id);
+                }
+            }
+        }
+
+        return $ids->unique()->values();
     }
 
     /**
@@ -315,6 +374,14 @@ class MyCourseController extends Controller
      */
     public function getLectureData($courseId, $lectureId)
     {
+        $request = request();
+        if (! $request->expectsJson() && ! $request->ajax() && ! $request->wantsJson()) {
+            return redirect()->route('my-courses.learn', [
+                'course' => $courseId,
+                'lecture' => $lectureId,
+            ]);
+        }
+
         $user = Auth::user();
         $course = StudentCourseAccessService::accessibleCourses($user)->findOrFail($courseId);
         $lecture = $course->lectures()->findOrFail($lectureId);

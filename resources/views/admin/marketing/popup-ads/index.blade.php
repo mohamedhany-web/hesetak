@@ -12,12 +12,7 @@
         'expired' => 'border-rose-100 bg-rose-50 text-rose-700',
         'scheduled' => 'border-amber-100 bg-amber-50 text-amber-700',
     ];
-    $pageLabels = [
-        'home' => 'الرئيسية',
-        'pricing' => 'الأسعار /pricing',
-        'courses' => 'الكورسات /courses',
-        'package_teachers' => 'صفحة معلمي الباقة',
-    ];
+    $pageLabels = \App\Models\PopupAd::PAGE_KEYS;
 @endphp
 
 <div class="space-y-5">
