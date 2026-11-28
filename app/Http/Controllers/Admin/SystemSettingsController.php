@@ -13,6 +13,7 @@ use App\Services\PaymentGatewaySettings;
 use App\Services\PlatformSecuritySettings;
 use App\Services\PlatformMediaSettings;
 use App\Services\HowItWorksMediaSettings;
+use App\Services\PackageBookingUpsellSettings;
 use App\Services\PublicFooterSettings;
 use App\Services\SiteDataWipeService;
 use Illuminate\Http\RedirectResponse;
@@ -79,6 +80,13 @@ class SystemSettingsController extends Controller
         $kashierGatewayEnabled = KashierSettings::isEnabled();
         $onlineGatewaysEnabledCount = (int) $fawaterakGatewayEnabled + (int) $paypalGatewayEnabled + (int) $kashierGatewayEnabled;
 
+        $pbtUpsellDefaults = PackageBookingUpsellSettings::defaults();
+        $pbtUpsellValues = [];
+        foreach (array_keys($pbtUpsellDefaults) as $key) {
+            $stored = Setting::getValue($key);
+            $pbtUpsellValues[$key] = $stored ?? '';
+        }
+
         return view('admin.system-settings.edit', compact(
             'defaults',
             'values',
@@ -91,7 +99,9 @@ class SystemSettingsController extends Controller
             'fawaterakGatewayEnabled',
             'paypalGatewayEnabled',
             'kashierGatewayEnabled',
-            'onlineGatewaysEnabledCount'
+            'onlineGatewaysEnabledCount',
+            'pbtUpsellDefaults',
+            'pbtUpsellValues'
         ));
     }
 
@@ -291,6 +301,9 @@ class SystemSettingsController extends Controller
             'r2_public_url' => ['nullable', 'string', 'max:500'],
             'how_it_works_video_student' => ['nullable', 'string', 'max:1000'],
             'how_it_works_video_teacher' => ['nullable', 'string', 'max:1000'],
+            PackageBookingUpsellSettings::KEY_CTA_URL => ['nullable', 'string', 'max:500'],
+            PackageBookingUpsellSettings::KEY_CTA_LABEL_AR => ['nullable', 'string', 'max:120'],
+            PackageBookingUpsellSettings::KEY_CTA_LABEL_EN => ['nullable', 'string', 'max:120'],
         ];
 
         $footerData = [];
@@ -308,6 +321,9 @@ class SystemSettingsController extends Controller
                 'how_it_works_video_teacher' => $request->input('how_it_works_video_teacher'),
                 'how_it_works_video_student_file' => $request->file('how_it_works_video_student_file'),
                 'how_it_works_video_teacher_file' => $request->file('how_it_works_video_teacher_file'),
+                PackageBookingUpsellSettings::KEY_CTA_URL => $request->input(PackageBookingUpsellSettings::KEY_CTA_URL),
+                PackageBookingUpsellSettings::KEY_CTA_LABEL_AR => $request->input(PackageBookingUpsellSettings::KEY_CTA_LABEL_AR),
+                PackageBookingUpsellSettings::KEY_CTA_LABEL_EN => $request->input(PackageBookingUpsellSettings::KEY_CTA_LABEL_EN),
             ]),
             array_merge($footerRules, [
                 'admin_panel_logo' => ['nullable', 'image', 'max:'.config('upload_limits.max_upload_kb'), 'mimes:jpg,jpeg,png,webp,gif'],
@@ -325,6 +341,15 @@ class SystemSettingsController extends Controller
         }
         if ($r2Raw !== '' && ! filter_var($r2Raw, FILTER_VALIDATE_URL)) {
             return back()->withErrors(['r2_public_url' => 'رابط R2 العام غير صالح.'])->withInput();
+        }
+
+        $pbtUpsellUrl = isset($validated[PackageBookingUpsellSettings::KEY_CTA_URL])
+            ? trim((string) $validated[PackageBookingUpsellSettings::KEY_CTA_URL])
+            : '';
+        if ($pbtUpsellUrl !== '' && ! PackageBookingUpsellSettings::isValidCtaUrl($pbtUpsellUrl)) {
+            return back()->withErrors([
+                PackageBookingUpsellSettings::KEY_CTA_URL => 'أدخل مساراً يبدأ بـ / أو رابطاً كاملاً صالحاً.',
+            ])->withInput();
         }
 
         foreach (PublicFooterSettings::editableKeys() as $key) {
@@ -385,6 +410,11 @@ class SystemSettingsController extends Controller
         }
         HowItWorksMediaSettings::setStudentUrl($studentVideo !== '' ? $studentVideo : null);
         HowItWorksMediaSettings::setTeacherUrl($teacherVideo !== '' ? $teacherVideo : null);
+
+        foreach (PackageBookingUpsellSettings::editableKeys() as $key) {
+            $raw = isset($validated[$key]) && $validated[$key] !== null ? trim((string) $validated[$key]) : '';
+            Setting::setValue($key, $raw !== '' ? $raw : null);
+        }
 
         PublicFooterSettings::forgetCache();
 

@@ -327,7 +327,7 @@
     <button type="button" class="pbt-upsell__x" data-pbt-upsell-close aria-label="{{ $isRtl ? 'إغلاق' : 'Close' }}">&times;</button>
     <i class="fas fa-layer-group pbt-upsell__icon" aria-hidden="true"></i>
     <p id="pbt-upsell-text" class="pbt-upsell__text">{{ $isRtl ? 'اضغط للحصول على باقة بمواد دراسية أكثر' : 'Tap to get a package with more subjects' }}</p>
-    <a class="mc-btn mc-btn--md mc-btn--primary" href="{{ route('public.pricing') }}#mc-pricing-storefront">{{ $isRtl ? 'احصل على الباقة الحين' : 'Get the package now' }}</a>
+    <a class="mc-btn mc-btn--md mc-btn--primary" href="{{ $pbtUpsellCtaUrl ?? route('public.pricing').'#mc-pricing-storefront' }}">{{ $pbtUpsellCtaLabel ?? ($isRtl ? 'احصل على الباقة الحين' : 'Get the package now') }}</a>
   </div>
 </div>
 <style>

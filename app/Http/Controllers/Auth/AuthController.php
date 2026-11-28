@@ -319,9 +319,9 @@ class AuthController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'country_code' => 'required|string|max:12',
+            'country_code' => 'nullable|required_with:phone|string|max:12',
             'country_iso' => 'nullable|string|size:2',
-            'phone' => 'required|string|max:20',
+            'phone' => 'nullable|string|max:20',
             'email' => 'required|email|unique:users,email',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'timezone' => ['nullable', 'string', 'max:64'],
@@ -336,20 +336,19 @@ class AuthController extends Controller
             'preferred_subject_ids.*' => ['integer', 'exists:academic_subjects,id'],
             'birth_date' => ['nullable', 'date', 'before:today'],
         ], [
-            'name.required' => 'الاسم مطلوب',
-            'country_code.required' => 'كود الدولة مطلوب',
-            'phone.required' => 'رقم الهاتف مطلوب',
-            'email.required' => 'البريد الإلكتروني مطلوب',
-            'email.email' => 'البريد الإلكتروني غير صحيح',
-            'email.unique' => 'هذا البريد مرتبط بحساب موجود. استخدمه لتسجيل الدخول.',
-            'parent_phone.required' => 'رقم ولي الأمر مطلوب',
-            'parent_country_code.required' => 'كود دولة ولي الأمر مطلوب',
-            'password.required' => 'كلمة المرور مطلوبة',
-            'password.confirmed' => 'تأكيد كلمة المرور غير متطابق',
-            'academic_year_id.required' => 'المرحلة الدراسية مطلوبة',
-            'academic_year_id.exists' => 'المرحلة الدراسية غير صالحة',
-            'academic_grade_id.required' => 'الصف الدراسي مطلوب',
-            'preferred_curriculum_type.required' => 'نوع المنهج مطلوب',
+            'name.required' => __('auth.register_validation.name_required'),
+            'country_code.required_with' => __('auth.register_validation.country_code_required'),
+            'email.required' => __('auth.register_validation.email_required'),
+            'email.email' => __('auth.register_validation.email_invalid'),
+            'email.unique' => __('auth.register_validation.email_unique'),
+            'parent_phone.required' => __('auth.register_validation.parent_phone_required'),
+            'parent_country_code.required' => __('auth.register_validation.parent_country_code_required'),
+            'password.required' => __('auth.register_validation.password_required'),
+            'password.confirmed' => __('auth.register_validation.password_confirmed'),
+            'academic_year_id.required' => __('auth.register_validation.academic_year_required'),
+            'academic_year_id.exists' => __('auth.register_validation.academic_year_invalid'),
+            'academic_grade_id.required' => __('auth.register_validation.academic_grade_required'),
+            'preferred_curriculum_type.required' => __('auth.register_validation.curriculum_type_required'),
         ]);
 
         $phoneCountries = $countries;
@@ -374,14 +373,14 @@ class AuthController extends Controller
         $preferredCurriculum = strtolower(trim((string) $request->input('preferred_curriculum_type')));
         if (! in_array($preferredCurriculum, $curriculumKey, true)) {
             return back()->withErrors([
-                'preferred_curriculum_type' => 'نوع المنهج غير صالح.',
+                'preferred_curriculum_type' => __('auth.register_validation.curriculum_type_invalid'),
             ])->withInput()->with(compact('phoneCountries', 'defaultCountry', 'academicYears', 'gradesByYear', 'subjectsByYear', 'curriculumTypes'));
         }
 
         $yearId = (int) $request->input('academic_year_id');
         if (! $academicYears->contains('id', $yearId)) {
             return back()->withErrors([
-                'academic_year_id' => 'المرحلة الدراسية غير متاحة للتسجيل.',
+                'academic_year_id' => __('auth.register_validation.academic_year_unavailable'),
             ])->withInput()->with(compact('phoneCountries', 'defaultCountry', 'academicYears', 'gradesByYear', 'subjectsByYear', 'curriculumTypes'));
         }
 
@@ -391,7 +390,7 @@ class AuthController extends Controller
             $gradeIds = array_map(static fn ($row) => (int) ($row['id'] ?? 0), $gradeOptions);
             if (! $gradeId || ! in_array($gradeId, $gradeIds, true)) {
                 return back()->withErrors([
-                    'academic_grade_id' => 'اختر الصف الدراسي لهذه المرحلة.',
+                    'academic_grade_id' => __('auth.register_validation.academic_grade_pick'),
                 ])->withInput()->with(compact('phoneCountries', 'defaultCountry', 'academicYears', 'gradesByYear', 'subjectsByYear', 'curriculumTypes'));
             }
         } else {
@@ -407,16 +406,33 @@ class AuthController extends Controller
             'curriculumTypes'
         );
 
-        $studentPhone = $this->resolveRegistrationPhone($request, $countries, 'phone', 'country_code', 'country_iso', 'رقم الهاتف');
-        if (isset($studentPhone['error'])) {
-            return back()->withErrors(['phone' => $studentPhone['error']])->withInput()->with($formContext);
-        }
-        $fullPhone = $studentPhone['full'];
-        if (User::where('phone', $fullPhone)->exists()) {
-            return back()->withErrors(['phone' => 'رقم الهاتف مسجل مسبقاً'])->withInput()->with($formContext);
+        $fullPhone = null;
+        if ($request->filled('phone')) {
+            $studentPhone = $this->resolveRegistrationPhone(
+                $request,
+                $countries,
+                'phone',
+                'country_code',
+                'country_iso',
+                __('auth.phone_number')
+            );
+            if (isset($studentPhone['error'])) {
+                return back()->withErrors(['phone' => $studentPhone['error']])->withInput()->with($formContext);
+            }
+            $fullPhone = $studentPhone['full'];
+            if (User::where('phone', $fullPhone)->exists()) {
+                return back()->withErrors(['phone' => __('auth.register_validation.phone_taken')])->withInput()->with($formContext);
+            }
         }
 
-        $parentPhone = $this->resolveRegistrationPhone($request, $countries, 'parent_phone', 'parent_country_code', 'parent_country_iso', 'رقم ولي الأمر');
+        $parentPhone = $this->resolveRegistrationPhone(
+            $request,
+            $countries,
+            'parent_phone',
+            'parent_country_code',
+            'parent_country_iso',
+            __('auth.parent_phone')
+        );
         if (isset($parentPhone['error'])) {
             return back()->withErrors(['parent_phone' => $parentPhone['error']])->withInput()->with($formContext);
         }
@@ -583,17 +599,21 @@ class AuthController extends Controller
             $country = collect($countries)->firstWhere('dial_code', $dialCode);
         }
         if (! $country) {
-            return ['error' => 'كود الدولة غير مدعوم.'];
+            return ['error' => __('auth.unsupported_country_code')];
         }
 
         $nationalNumber = ltrim(preg_replace('/\D/', '', (string) $request->input($numberField, '')) ?? '', '0');
+        if ($nationalNumber === '') {
+            return ['error' => __('auth.register_validation.phone_required_with_country', ['label' => $label])];
+        }
+
         $phoneRegex = $country['validation']['regex'] ?? '/^\d{6,15}$/';
         if (! preg_match($phoneRegex, $nationalNumber)) {
             $example = $country['example'] ?? $country['placeholder'] ?? '';
 
             return ['error' => $example !== ''
-                ? ($label.' غير صحيح لهذه الدولة. مثال: '.$example)
-                : ($label.' غير صحيح لهذه الدولة.')];
+                ? __('auth.phone_invalid_for_country_example', ['label' => $label, 'example' => $example])
+                : __('auth.phone_invalid_for_country', ['label' => $label])];
         }
 
         $dial = $country['dial_code'] ?? '';

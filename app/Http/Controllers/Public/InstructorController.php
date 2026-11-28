@@ -76,10 +76,25 @@ class InstructorController extends Controller
                         ->orWhereHas('academicYear', fn ($y) => $y->publicCatalog());
                 });
             }
+            if ($curriculum !== '') {
+                $subjectQuery->forCurriculumType($curriculum);
+            }
             $subjectOptions = $subjectQuery
                 ->get(['id', 'name', 'slug', 'academic_year_id'])
                 ->unique(fn ($s) => mb_strtolower($s->name))
                 ->values();
+        }
+
+        if ($skill !== '' && $subjectOptions->isNotEmpty()) {
+            $skillLower = mb_strtolower($skill);
+            $matchesCatalogSubject = $subjectOptions->contains(function (AcademicSubject $s) use ($skill, $skillLower) {
+                return $s->slug === $skill
+                    || (string) $s->id === $skill
+                    || mb_strtolower(trim((string) $s->name)) === $skillLower;
+            });
+            if (! $matchesCatalogSubject) {
+                $skill = '';
+            }
         }
 
         $baseQuery = PublicInstructorDirectory::approvedActiveQuery()

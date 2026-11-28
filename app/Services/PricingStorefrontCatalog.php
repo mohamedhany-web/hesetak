@@ -352,14 +352,14 @@ class PricingStorefrontCatalog
             );
         }
 
-        // من الأكبر للأصغر حسب الإجمالي ثم عدد الحصص (أسهل مقارنة للولي)
+        // من الأصغر للأكبر حسب الإجمالي ثم عدد الحصص (أسهل مقارنة للولي)
         usort($options, static function (array $a, array $b) {
-            $total = ((float) ($b['total'] ?? 0)) <=> ((float) ($a['total'] ?? 0));
+            $total = ((float) ($a['total'] ?? 0)) <=> ((float) ($b['total'] ?? 0));
             if ($total !== 0) {
                 return $total;
             }
 
-            return ((int) ($b['sessions'] ?? 0)) <=> ((int) ($a['sessions'] ?? 0));
+            return ((int) ($a['sessions'] ?? 0)) <=> ((int) ($b['sessions'] ?? 0));
         });
 
         return $options;

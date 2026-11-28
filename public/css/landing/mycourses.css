@@ -6907,6 +6907,13 @@ html.mc-trial-open { overflow: hidden; }
   border-style: dashed;
   background: color-mix(in srgb, var(--mc-navy-soft) 35%, #fff);
 }
+.mc-pric-diverse-row {
+  margin: 0 0 0.85rem;
+}
+.mc-pric-diverse-row .mc-pric-diverse {
+  margin: 0;
+  align-self: auto;
+}
 .mc-pric-stages {
   margin-bottom: 0.85rem;
 }

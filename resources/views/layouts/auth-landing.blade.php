@@ -31,8 +31,8 @@
       <div class="mc-auth-rail__inner">
         @include('partials.landing.mycourses.brand')
         <div class="mc-auth-rail__meta">
-          <div class="mc-lang" role="group" aria-label="{{ $isRtl ? 'اللغة' : 'Language' }}">
-            <a href="{{ $langSwitch('ar') }}" class="{{ $isRtl ? 'is-on' : '' }}" hreflang="ar">عربي</a>
+          <div class="mc-lang" role="group" aria-label="{{ __('landing.nav.language') }}">
+            <a href="{{ $langSwitch('ar') }}" class="{{ $isRtl ? 'is-on' : '' }}" hreflang="ar">{{ __('landing.nav.lang_ar') }}</a>
             <a href="{{ $langSwitch('en') }}" class="{{ ! $isRtl ? 'is-on' : '' }}" hreflang="en">EN</a>
           </div>
           <a href="{{ route('home') }}" class="mc-auth-rail__home">{{ __('auth.back_to_home') }}</a>

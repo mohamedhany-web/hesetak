@@ -1,7 +1,7 @@
 @php
     $locale = app()->getLocale();
     $isRtl = $locale === 'ar';
-    $brand = config('app.name', 'حصتك');
+    $brand = __('landing.nav.brand');
     $packages = $packages ?? collect();
     $tutoringGroups = $tutoringGroups ?? collect();
     $footer = \App\Services\PublicFooterSettings::payload();

@@ -27,7 +27,7 @@
           <p class="mc-footer__tagline" style="margin-top:.5rem;font-size:.92rem;opacity:.92">{{ $footerBlurb }}</p>
         @endif
         @if($waFooter !== '' || count($socials) > 0)
-          <div class="mc-footer__social" style="display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.85rem" aria-label="{{ $isRtl ? 'حسابات التواصل' : 'Social accounts' }}">
+          <div class="mc-footer__social" style="display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.85rem" aria-label="{{ __('landing.mc.topbar.socials_aria') }}">
             @if($waFooter !== '')
               <a href="{{ $waFooter }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><i class="fab fa-whatsapp" aria-hidden="true"></i></a>
             @endif
@@ -65,12 +65,12 @@
           <li><a href="{{ route('public.terms') }}">{{ __('landing.mc.footer.terms') }}</a></li>
           <li><a href="{{ route('public.refund') }}">{{ __('landing.mc.footer.refund') }}</a></li>
           <li><a href="{{ route('public.privacy') }}">{{ __('landing.mc.footer.privacy') }}</a></li>
-          <li><a href="{{ route('public.certificates.verify') }}">{{ app()->getLocale() === 'ar' ? 'تحقق من شهادة' : 'Verify certificate' }}</a></li>
+          <li><a href="{{ route('public.certificates.verify') }}">{{ __('public.verify_certificate') }}</a></li>
         </ul>
       </div>
     </div>
 
-    <nav class="mc-footer__mobile" aria-label="{{ $isRtl ? 'روابط سريعة' : 'Quick links' }}">
+    <nav class="mc-footer__mobile" aria-label="{{ __('public.quick_links') }}">
       <div class="mc-footer__mobile-primary">
         <a href="{{ route('public.instructors.index') }}">{{ __('landing.mc.nav.instructors') }}</a>
         <a href="{{ route('public.curricula') }}">{{ __('landing.mc.footer.curricula') }}</a>
@@ -88,7 +88,7 @@
         <a href="{{ route('public.terms') }}">{{ __('landing.mc.footer.terms') }}</a>
         <a href="{{ route('public.refund') }}">{{ __('landing.mc.footer.refund') }}</a>
         <a href="{{ route('public.privacy') }}">{{ __('landing.mc.footer.privacy') }}</a>
-        <a href="{{ route('public.certificates.verify') }}">{{ app()->getLocale() === 'ar' ? 'شهادة' : 'Certificate' }}</a>
+        <a href="{{ route('public.certificates.verify') }}">{{ __('public.verify_certificate_short') }}</a>
       </div>
     </nav>
 

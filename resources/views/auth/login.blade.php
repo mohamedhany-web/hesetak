@@ -88,13 +88,7 @@
     </button>
   </form>
 
-  @if(config('services.google.client_id') && config('services.google.client_secret'))
-    <div class="lasles-auth-or" aria-hidden="true"><span>{{ __('auth.or') }}</span></div>
-    <a href="{{ route('auth.google.redirect') }}" class="lasles-auth-google">
-      <i class="fab fa-google" aria-hidden="true"></i>
-      <span>{{ __('auth.continue_with_google') }}</span>
-    </a>
-  @endif
+  @include('auth.partials.google-sign-in', ['googleLabel' => __('auth.continue_with_google')])
 
   <div class="lasles-auth-foot">
     <p class="lasles-auth-foot__q">{{ __('auth.no_account_question') }}</p>

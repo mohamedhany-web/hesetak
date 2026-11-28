@@ -14,19 +14,19 @@
   <div class="mc-container mc-nav__inner">
     @include('partials.landing.mycourses.brand')
 
-    <nav class="mc-nav__links" aria-label="{{ $isRtl ? 'القائمة' : 'Main' }}">
+    <nav class="mc-nav__links" aria-label="{{ __('landing.nav.main_nav') }}">
       <a href="{{ route('public.instructors.index') }}" class="{{ $navInstructors ? 'is-active' : '' }}">{{ __('landing.mc.nav.instructors') }}</a>
       <a href="{{ route('public.curricula') }}" class="{{ $navCurricula ? 'is-active' : '' }}">{{ __('landing.mc.nav.curricula') }}</a>
       <a href="{{ route('public.courses') }}" class="{{ $navCourses ? 'is-active' : '' }}">{{ __('landing.mc.nav.courses') }}</a>
       <a href="{{ route('public.pricing') }}" class="{{ $navPricing ? 'is-active' : '' }}">{{ __('landing.mc.nav.pricing') }}</a>
-      <a href="{{ route('public.search') }}" class="{{ request()->routeIs('public.search') ? 'is-active' : '' }}" aria-label="{{ $isRtl ? 'بحث' : 'Search' }}"><i class="fas fa-search" aria-hidden="true"></i> {{ $isRtl ? 'بحث' : 'Search' }}</a>
+      <a href="{{ route('public.search') }}" class="{{ request()->routeIs('public.search') ? 'is-active' : '' }}" aria-label="{{ __('landing.nav.search') }}"><i class="fas fa-search" aria-hidden="true"></i> {{ __('landing.nav.search') }}</a>
       @if(! auth()->check() || (! auth()->user()?->isStudent() && ! auth()->user()?->isParent()))
         <a href="{{ route('public.for-teachers') }}" class="{{ $navTeachers ? 'is-active' : '' }}">{{ __('landing.mc.nav.for_teachers') }}</a>
       @endif
     </nav>
 
     <div class="mc-nav__actions">
-      <a href="{{ route('public.package-cart.index') }}" class="mc-nav__cart" aria-label="{{ $isRtl ? 'سلة الباقات' : 'Package cart' }}" title="{{ $isRtl ? 'سلة' : 'Cart' }}" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.35rem;height:2.35rem;border-radius:999px;color:inherit;text-decoration:none">
+      <a href="{{ route('public.package-cart.index') }}" class="mc-nav__cart" aria-label="{{ __('landing.nav.package_cart') }}" title="{{ __('landing.nav.cart') }}" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.35rem;height:2.35rem;border-radius:999px;color:inherit;text-decoration:none">
         <i class="fas fa-shopping-cart" aria-hidden="true"></i>
         @if($packageCartCount > 0)
           <span class="mc-nav__cart-badge" style="position:absolute;top:-2px;inset-inline-end:-2px;min-width:1.1rem;height:1.1rem;padding:0 .25rem;border-radius:999px;background:var(--mc-gold,#C9952A);color:#fff;font-size:.65rem;font-weight:700;line-height:1.1rem;text-align:center">{{ $packageCartCount > 99 ? '99+' : $packageCartCount }}</span>
@@ -38,8 +38,8 @@
         <a href="{{ route('login') }}" class="mc-btn mc-btn--md mc-btn--ghost mc-nav__cta-desktop">{{ __('landing.nav.login') }}</a>
         <a href="{{ route('register') }}" class="mc-btn mc-btn--md mc-btn--primary mc-nav__cta-desktop">{{ __('landing.nav.register') }}</a>
       @endauth
-      <div class="mc-lang" role="group" aria-label="{{ $isRtl ? 'اللغة' : 'Language' }}">
-        <a href="{{ $langSwitch('ar') }}" class="{{ $isRtl ? 'is-on' : '' }}" hreflang="ar">عربي</a>
+      <div class="mc-lang" role="group" aria-label="{{ __('landing.nav.language') }}">
+        <a href="{{ $langSwitch('ar') }}" class="{{ $isRtl ? 'is-on' : '' }}" hreflang="ar">{{ __('landing.nav.lang_ar') }}</a>
         <a href="{{ $langSwitch('en') }}" class="{{ ! $isRtl ? 'is-on' : '' }}" hreflang="en">EN</a>
       </div>
       <button type="button" class="mc-nav__toggle" id="mc-nav-toggle" aria-expanded="false" aria-controls="mc-nav-drawer" aria-label="{{ __('landing.nav.mobile_menu') }}">
@@ -50,24 +50,24 @@
 </header>
 
 <div class="mc-drawer" id="mc-nav-drawer" hidden aria-hidden="true">
-  <button type="button" class="mc-drawer__backdrop" data-mc-drawer-close tabindex="-1" aria-label="{{ $isRtl ? 'إغلاق القائمة' : 'Close menu' }}"></button>
+  <button type="button" class="mc-drawer__backdrop" data-mc-drawer-close tabindex="-1" aria-label="{{ __('landing.nav.close_menu') }}"></button>
   <aside class="mc-drawer__panel" role="dialog" aria-modal="true" aria-labelledby="mc-drawer-title">
     <div class="mc-drawer__head">
       @include('partials.landing.mycourses.brand', ['brandId' => 'mc-drawer-title'])
-      <button type="button" class="mc-drawer__close" data-mc-drawer-close aria-label="{{ $isRtl ? 'إغلاق' : 'Close' }}">
+      <button type="button" class="mc-drawer__close" data-mc-drawer-close aria-label="{{ __('landing.nav.close_menu') }}">
         <span aria-hidden="true">×</span>
       </button>
     </div>
 
-    <nav class="mc-drawer__nav" aria-label="{{ $isRtl ? 'قائمة الموبايل' : 'Mobile menu' }}">
+    <nav class="mc-drawer__nav" aria-label="{{ __('landing.nav.mobile_menu') }}">
       <a href="{{ route('public.instructors.index') }}" class="{{ $navInstructors ? 'is-active' : '' }}">{{ __('landing.mc.nav.instructors') }}</a>
       <a href="{{ route('public.curricula') }}" class="{{ $navCurricula ? 'is-active' : '' }}">{{ __('landing.mc.nav.curricula') }}</a>
       <a href="{{ route('public.courses') }}" class="{{ $navCourses ? 'is-active' : '' }}">{{ __('landing.mc.nav.courses') }}</a>
       <a href="{{ route('public.pricing') }}" class="{{ $navPricing ? 'is-active' : '' }}">{{ __('landing.mc.nav.pricing') }}</a>
-      <a href="{{ route('public.search') }}" class="{{ request()->routeIs('public.search') ? 'is-active' : '' }}">{{ $isRtl ? 'بحث' : 'Search' }}</a>
+      <a href="{{ route('public.search') }}" class="{{ request()->routeIs('public.search') ? 'is-active' : '' }}">{{ __('landing.nav.search') }}</a>
       <a href="{{ route('public.package-cart.index') }}" class="{{ request()->routeIs('public.package-cart.*') ? 'is-active' : '' }}">
         <i class="fas fa-shopping-cart" aria-hidden="true"></i>
-        {{ $isRtl ? 'السلة' : 'Cart' }}
+        {{ __('landing.nav.cart') }}
         @if($packageCartCount > 0) ({{ $packageCartCount > 99 ? '99+' : $packageCartCount }}) @endif
       </a>
       @if(! auth()->check() || (! auth()->user()?->isStudent() && ! auth()->user()?->isParent()))
@@ -90,7 +90,7 @@
                 ->filter()
                 ->take(2)
                 ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
-                ->implode('') ?: 'ح';
+                ->implode('') ?: __('landing.nav.user_initial_fallback');
           @endphp
           <div class="mc-drawer__user">
             <span class="mc-user-menu__avatar mc-user-menu__avatar--lg" aria-hidden="true">

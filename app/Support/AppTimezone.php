@@ -28,8 +28,36 @@ class AppTimezone
      *
      * @return array<string, string>
      */
-    public static function commonZones(): array
+    public static function commonZones(?string $locale = null): array
     {
+        $locale = $locale ?: app()->getLocale();
+        if ($locale === 'en') {
+            return [
+                'Africa/Cairo' => 'Egypt — Cairo (Africa/Cairo)',
+                'Asia/Riyadh' => 'Saudi Arabia — Riyadh (Asia/Riyadh)',
+                'Asia/Dubai' => 'UAE — Dubai (Asia/Dubai)',
+                'Asia/Kuwait' => 'Kuwait (Asia/Kuwait)',
+                'Asia/Qatar' => 'Qatar (Asia/Qatar)',
+                'Asia/Bahrain' => 'Bahrain (Asia/Bahrain)',
+                'Asia/Amman' => 'Jordan — Amman (Asia/Amman)',
+                'Asia/Beirut' => 'Lebanon — Beirut (Asia/Beirut)',
+                'Africa/Casablanca' => 'Morocco — Casablanca (Africa/Casablanca)',
+                'Europe/London' => 'UK — London (Europe/London)',
+                'Europe/Paris' => 'France — Paris (Europe/Paris)',
+                'Europe/Berlin' => 'Germany — Berlin (Europe/Berlin)',
+                'America/New_York' => 'USA — Eastern / New York (America/New_York)',
+                'America/Chicago' => 'USA — Central / Chicago (America/Chicago)',
+                'America/Denver' => 'USA — Mountain / Denver (America/Denver)',
+                'America/Los_Angeles' => 'USA — Pacific / Los Angeles (America/Los_Angeles)',
+                'America/Phoenix' => 'USA — Phoenix (America/Phoenix)',
+                'America/Anchorage' => 'USA — Alaska (America/Anchorage)',
+                'Pacific/Honolulu' => 'USA — Hawaii (Pacific/Honolulu)',
+                'America/Toronto' => 'Canada — Toronto (America/Toronto)',
+                'Australia/Sydney' => 'Australia — Sydney (Australia/Sydney)',
+                'UTC' => 'UTC',
+            ];
+        }
+
         return [
             'Africa/Cairo' => 'مصر — القاهرة (Africa/Cairo)',
             'Asia/Riyadh' => 'السعودية — الرياض (Asia/Riyadh)',

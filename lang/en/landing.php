@@ -31,6 +31,13 @@ return array (
     'logout' => 'Log out',
     'mobile_menu' => 'Mobile menu',
     'close_menu' => 'Close menu',
+    'main_nav' => 'Main',
+    'search' => 'Search',
+    'package_cart' => 'Package cart',
+    'cart' => 'Cart',
+    'language' => 'Language',
+    'lang_ar' => 'Arabic',
+    'user_initial_fallback' => 'U',
   ),
   'path' => 
   array (

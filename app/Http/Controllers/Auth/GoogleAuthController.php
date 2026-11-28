@@ -20,7 +20,7 @@ class GoogleAuthController extends Controller
     {
         if (empty(config('services.google.client_id')) || empty(config('services.google.client_secret'))) {
             return redirect()->route('login')
-                ->withErrors(['email' => __('auth.login_register_google_only')]);
+                ->withErrors(['email' => __('auth.google_signin_not_configured')]);
         }
 
         return app(SocialiteFactory::class)
@@ -40,7 +40,7 @@ class GoogleAuthController extends Controller
             \Log::warning('Google OAuth error', ['message' => $e->getMessage()]);
 
             return redirect()->route('login')
-                ->withErrors(['email' => __('auth.login_register_google_only')]);
+                ->withErrors(['email' => __('auth.google_signin_failed')]);
         }
 
         $email = $googleUser->getEmail();
@@ -49,7 +49,7 @@ class GoogleAuthController extends Controller
 
         if (empty($email)) {
             return redirect()->route('login')
-                ->withErrors(['email' => __('auth.login_register_google_only')]);
+                ->withErrors(['email' => __('auth.google_signin_failed')]);
         }
 
         $user = User::where('google_id', $googleId)->first();
@@ -86,7 +86,7 @@ class GoogleAuthController extends Controller
 
         if (! $user->is_active) {
             return redirect()->route('login')
-                ->withErrors(['email' => 'حسابك غير نشط. يرجى التواصل مع الإدارة.']);
+                ->withErrors(['email' => __('auth.account_inactive')]);
         }
 
         Auth::login($user, true);

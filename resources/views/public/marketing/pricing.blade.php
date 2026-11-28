@@ -145,6 +145,12 @@
     <div class="mc-pric-filter" aria-labelledby="mc-pric-stage-label" id="mc-pric-stage-block">
       <h2 id="mc-pric-stage-label" class="mc-pric-filter__label">2. {{ __('public.pricing_filter_stage') }}</h2>
       <p class="mc-pric-filter__hint">{{ __('public.pricing_filter_stage_hint') }}</p>
+      <p class="mc-pric-diverse-row">
+        <a href="{{ $diverseTeachersUrl }}" class="mc-pric-diverse">
+          <i class="fas fa-layer-group" aria-hidden="true"></i>
+          <span>{{ __('public.pricing_diverse_cta') }}</span>
+        </a>
+      </p>
       <div class="mc-pric-stages" role="tablist" aria-label="{{ __('public.pricing_filter_stage') }}">
         <div class="mc-pric-stages__bar">
           <div class="mc-pric-stages__scroll">
@@ -162,10 +168,6 @@
               <span class="mc-pric-stage is-on"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>{{ __('public.pricing_filter_all_stages') }}</span></span>
             @endforelse
           </div>
-          <a href="{{ $diverseTeachersUrl }}" class="mc-pric-diverse">
-            <i class="fas fa-layer-group" aria-hidden="true"></i>
-            <span>{{ __('public.pricing_diverse_cta') }}</span>
-          </a>
         </div>
       </div>
     </div>

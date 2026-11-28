@@ -79,7 +79,7 @@
         </div>
         <p class="mc-dir-head__count">
           <strong>{{ number_format($resultCount) }}</strong>
-          <span>{{ $isRtl ? 'معلم معتمد' : 'approved' }}</span>
+          <span>{{ __('public.instructors_badge_approved') }}</span>
           @if($hasActiveFilters && $resultCount !== $totalTeachers)
             <em>{{ __('public.instructors_results_of', ['total' => number_format($totalTeachers)]) }}</em>
           @endif
@@ -277,8 +277,10 @@ document.getElementById('teachers-list')?.scrollIntoView({ behavior: 'smooth', b
     var el = form.querySelector('[name="' + name + '"]');
     if (!el) return;
     el.addEventListener('change', function () {
-      var skill = form.querySelector('[name="skill"]');
-      if (skill) skill.value = '';
+      if (name === 'stage') {
+        var skill = form.querySelector('[name="skill"]');
+        if (skill) skill.value = '';
+      }
       form.requestSubmit ? form.requestSubmit() : form.submit();
     });
   });

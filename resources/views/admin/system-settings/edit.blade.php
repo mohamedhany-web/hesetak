@@ -201,6 +201,57 @@
             </div>
         </article>
 
+        {{-- Mixed-package subject-cap upsell --}}
+        <article class="{{ $panel }}">
+            <div class="{{ $sectionHead }}">
+                <span class="inline-flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent"><i class="fas fa-layer-group text-sm"></i></span>
+                <div class="min-w-0">
+                    <h3 class="text-base font-semibold text-ink">نافذة ترقية الباقة المتنوعة</h3>
+                    <p class="mt-0.5 text-xs leading-6 text-muted">عند اختيار أكثر من حد المواد في <code class="rounded bg-canvas px-1 text-[10px]" dir="ltr">/service-packages/…/teachers</code> للباقة المتنوعة.</p>
+                </div>
+            </div>
+            <div class="{{ $sectionBody }} space-y-4">
+                @php
+                    $pbtUrlKey = \App\Services\PackageBookingUpsellSettings::KEY_CTA_URL;
+                    $pbtLabelArKey = \App\Services\PackageBookingUpsellSettings::KEY_CTA_LABEL_AR;
+                    $pbtLabelEnKey = \App\Services\PackageBookingUpsellSettings::KEY_CTA_LABEL_EN;
+                @endphp
+                <div>
+                    <label class="{{ $label }}" for="{{ $pbtUrlKey }}">رابط زر «احصل على الباقة»</label>
+                    <input type="text" id="{{ $pbtUrlKey }}" name="{{ $pbtUrlKey }}"
+                           value="{{ old($pbtUrlKey, $pbtUpsellValues[$pbtUrlKey] ?? '') }}"
+                           class="{{ $input }} font-mono" dir="ltr"
+                           placeholder="{{ $pbtUpsellDefaults[$pbtUrlKey] ?? '' }}">
+                    <p class="mt-2 text-xs leading-6 text-muted">مسار داخلي مثل <code class="rounded bg-canvas px-1 text-[10px]" dir="ltr">/pricing#mc-pricing-storefront</code> أو رابط كامل. اتركه فارغاً للافتراضي.</p>
+                    @error($pbtUrlKey)
+                        <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="{{ $label }}" for="{{ $pbtLabelArKey }}">نص الزر (عربي)</label>
+                        <input type="text" id="{{ $pbtLabelArKey }}" name="{{ $pbtLabelArKey }}"
+                               value="{{ old($pbtLabelArKey, $pbtUpsellValues[$pbtLabelArKey] ?? '') }}"
+                               class="{{ $input }}"
+                               placeholder="{{ $pbtUpsellDefaults[$pbtLabelArKey] ?? '' }}">
+                        @error($pbtLabelArKey)
+                            <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="{{ $pbtLabelEnKey }}">نص الزر (إنجليزي)</label>
+                        <input type="text" id="{{ $pbtLabelEnKey }}" name="{{ $pbtLabelEnKey }}"
+                               value="{{ old($pbtLabelEnKey, $pbtUpsellValues[$pbtLabelEnKey] ?? '') }}"
+                               class="{{ $input }}" dir="ltr"
+                               placeholder="{{ $pbtUpsellDefaults[$pbtLabelEnKey] ?? '' }}">
+                        @error($pbtLabelEnKey)
+                            <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+            </div>
+        </article>
+
         {{-- Footer --}}
         <article class="{{ $panel }}">
             <div class="{{ $sectionHead }}">

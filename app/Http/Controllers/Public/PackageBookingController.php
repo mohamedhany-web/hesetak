@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\CustomServicePackagePricingService;
 use App\Services\OneToOneAvailabilityService;
 use App\Services\PackageCart;
+use App\Services\PackageBookingUpsellSettings;
 use App\Services\PackageSlotProposalService;
 use App\Services\PricingStorefrontCatalog;
 use App\Services\PublicInstructorDirectory;
@@ -137,8 +138,12 @@ class PackageBookingController extends Controller
                     : sprintf('%d حصة · %d أسبوعياً × %d أسابيع', $sessions, $weekly, $weeks))
                 : sprintf('%d sessions · %d / week × %d weeks', $sessions, $weekly, $weeks));
 
+        $isRtl = app()->getLocale() === 'ar';
+
         return view('public.package-booking-teachers', [
             'package' => $servicePackage,
+            'pbtUpsellCtaUrl' => PackageBookingUpsellSettings::resolveCtaUrl(),
+            'pbtUpsellCtaLabel' => PackageBookingUpsellSettings::resolveCtaLabel($isRtl),
             'displayName' => $displayName,
             'scheduleCopy' => $scheduleCopy,
             'lockSubject' => false,

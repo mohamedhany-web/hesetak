@@ -154,11 +154,11 @@
     </div>
 
     <div class="lasles-auth-field">
-      <label for="birth_date">{{ $isRtl ? 'تاريخ الميلاد (اختياري)' : 'Birth date (optional)' }}</label>
+      <label for="birth_date">{{ __('auth.birth_date_label') }}</label>
       <input type="date" id="birth_date" name="birth_date" value="{{ old('birth_date') }}"
              max="{{ now()->format('Y-m-d') }}"
              class="lasles-auth-input @error('birth_date') has-error @enderror">
-      <p class="lasles-auth-hint">{{ $isRtl ? 'يساعدنا على تخصيص المسارات المناسبة لعمر الطالب.' : 'Helps us suggest age-appropriate paths.' }}</p>
+      <p class="lasles-auth-hint">{{ __('auth.birth_date_hint') }}</p>
       @error('birth_date')<p class="lasles-auth-error">{{ $message }}</p>@enderror
     </div>
 
@@ -178,7 +178,8 @@
         'field' => 'phone',
         'dialField' => 'country_code',
         'isoField' => 'country_iso',
-        'label' => __('auth.phone_number'),
+        'label' => __('auth.phone_number_optional'),
+        'required' => false,
         'autocomplete' => 'tel-national',
     ])
 
@@ -296,13 +297,7 @@
     </button>
   </form>
 
-  @if(config('services.google.client_id') && config('services.google.client_secret'))
-    <div class="lasles-auth-or" aria-hidden="true"><span>{{ __('auth.or') }}</span></div>
-    <a href="{{ route('auth.google.redirect') }}" class="lasles-auth-google">
-      <i class="fab fa-google" aria-hidden="true"></i>
-      <span>{{ __('auth.signup_with_google') }}</span>
-    </a>
-  @endif
+  @include('auth.partials.google-sign-in', ['googleLabel' => __('auth.signup_with_google')])
 
   <div class="lasles-auth-foot">
     {{ __('auth.already_have_account') }}

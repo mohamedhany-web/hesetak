@@ -9,12 +9,12 @@
 
 <section class="mc-dir-head" aria-labelledby="mc-search-title">
   <div class="mc-container">
-    <p class="mc-eyebrow">{{ $isRtl ? 'بحث حصتك' : 'Hesetak search' }}</p>
-    <h1 id="mc-search-title">{{ $isRtl ? 'ابحث عما تحتاجه' : 'Find what you need' }}</h1>
-    <p class="mc-lead">{{ $isRtl ? 'معلمون، مراحل، مواد، باقات حصص، أو كورسات مستقلة.' : 'Teachers, stages, subjects, lesson packages, or independent courses.' }}</p>
+    <p class="mc-eyebrow">{{ __('public.site_search_eyebrow') }}</p>
+    <h1 id="mc-search-title">{{ __('public.site_search_title') }}</h1>
+    <p class="mc-lead">{{ __('public.site_search_lead') }}</p>
 
     <form method="GET" action="{{ route('public.search') }}" class="mc-search-form" style="margin-top:1.25rem;display:flex;gap:.75rem;flex-wrap:wrap;max-width:40rem">
-      <label class="visually-hidden" for="mc-search-q">{{ $isRtl ? 'كلمة البحث' : 'Search' }}</label>
+      <label class="visually-hidden" for="mc-search-q">{{ __('public.site_search_label') }}</label>
       <input
         type="search"
         name="q"
@@ -23,13 +23,13 @@
         required
         minlength="2"
         autofocus
-        placeholder="{{ $isRtl ? 'مثال: رياضيات، ابتدائي، إنجليزي…' : 'e.g. math, primary, English…' }}"
+        placeholder="{{ __('public.site_search_placeholder') }}"
         class="lasles-auth-input"
         style="flex:1;min-width:12rem"
       >
       <button type="submit" class="mc-btn mc-btn--md mc-btn--primary">
         <i class="fas fa-search" aria-hidden="true"></i>
-        {{ $isRtl ? 'بحث' : 'Search' }}
+        {{ __('public.site_search_submit') }}
       </button>
     </form>
   </div>
@@ -38,22 +38,22 @@
 <section class="mc-section mc-section--compact">
   <div class="mc-container">
     @if(! $hasQuery)
-      <div class="mc-empty">{{ $isRtl ? 'اكتب كلمتين على الأقل للبحث.' : 'Type at least two characters to search.' }}</div>
+      <div class="mc-empty">{{ __('public.site_search_min_chars') }}</div>
     @else
       @php
         $emptyAll = $instructors->isEmpty() && $packages->isEmpty() && $courses->isEmpty() && $subjects->isEmpty() && $years->isEmpty();
       @endphp
       @if($emptyAll)
         <div class="mc-empty">
-          {{ $isRtl ? 'لا نتائج مطابقة. جرّب مرحلة أو مادة من الباقات.' : 'No matches. Try a stage or subject from packages.' }}
+          {{ __('public.site_search_no_results') }}
           <p style="margin-top:.75rem">
-            <a href="{{ route('public.pricing') }}" class="mc-btn mc-btn--md mc-btn--primary">{{ $isRtl ? 'تصفح الباقات' : 'Browse packages' }}</a>
+            <a href="{{ route('public.pricing') }}" class="mc-btn mc-btn--md mc-btn--primary">{{ __('public.site_search_browse_packages') }}</a>
           </p>
         </div>
       @endif
 
       @if($years->isNotEmpty())
-        <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'المراحل' : 'Stages' }}</h2>
+        <h2 class="mc-title" style="margin-bottom:.75rem">{{ __('public.site_search_stages') }}</h2>
         <div class="mc-pric-subjects" style="margin-bottom:1.5rem">
           @foreach($years as $year)
             <a class="mc-pric-chip" href="{{ route('public.pricing', array_filter(['year' => $year->id, 'curriculum_type' => $resolvedCurriculum ?? null])) }}#mc-pricing-storefront">{{ \App\Support\LocalizedCatalogLabel::text($year->name) }}</a>
@@ -62,7 +62,7 @@
       @endif
 
       @if($subjects->isNotEmpty())
-        <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'المواد' : 'Subjects' }}</h2>
+        <h2 class="mc-title" style="margin-bottom:.75rem">{{ __('public.site_search_subjects') }}</h2>
         <div class="mc-pric-subjects" style="margin-bottom:1.5rem">
           @foreach($subjects as $subject)
             <a class="mc-pric-chip" href="{{ route('public.pricing', array_filter([
@@ -80,7 +80,7 @@
       @endif
 
       @if($packages->isNotEmpty())
-        <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'الباقات' : 'Packages' }}</h2>
+        <h2 class="mc-title" style="margin-bottom:.75rem">{{ __('public.site_search_packages') }}</h2>
         <ul class="mc-list" style="margin-bottom:1.5rem;list-style:none;padding:0;display:grid;gap:.75rem">
           @foreach($packages as $package)
             @php
@@ -95,7 +95,7 @@
             <li>
               <a href="{{ route('public.package-booking.teachers', $package) }}{{ $pkgQuery ? '?'.$pkgQuery : '' }}" class="mc-btn mc-btn--md mc-btn--soft" style="justify-content:space-between;width:100%">
                 <span>{{ $package->name }}</span>
-                <span>{{ (int) $package->units_count }} {{ $isRtl ? 'حصص' : 'sessions' }}</span>
+                <span>{{ (int) $package->units_count }} {{ __('public.site_search_sessions') }}</span>
               </a>
             </li>
           @endforeach
@@ -103,7 +103,7 @@
       @endif
 
       @if($courses->isNotEmpty())
-        <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'الكورسات المستقلة' : 'Independent courses' }}</h2>
+        <h2 class="mc-title" style="margin-bottom:.75rem">{{ __('public.site_search_courses') }}</h2>
         <ul style="margin-bottom:1.5rem;list-style:none;padding:0;display:grid;gap:.75rem">
           @foreach($courses as $course)
             <li>
@@ -117,7 +117,7 @@
       @endif
 
       @if($instructors->isNotEmpty())
-        <h2 class="mc-title" style="margin-bottom:.75rem">{{ $isRtl ? 'المعلمون' : 'Teachers' }}</h2>
+        <h2 class="mc-title" style="margin-bottom:.75rem">{{ __('public.site_search_teachers') }}</h2>
         <ul style="list-style:none;padding:0;display:grid;gap:.75rem">
           @foreach($instructors as $profile)
             @php $user = $profile->user; @endphp

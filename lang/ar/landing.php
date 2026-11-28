@@ -31,6 +31,13 @@ return array (
     'logout' => 'تسجيل الخروج',
     'mobile_menu' => 'قائمة الهاتف',
     'close_menu' => 'إغلاق القائمة',
+    'main_nav' => 'القائمة',
+    'search' => 'بحث',
+    'package_cart' => 'سلة الباقات',
+    'cart' => 'السلة',
+    'language' => 'اللغة',
+    'lang_ar' => 'عربي',
+    'user_initial_fallback' => 'ح',
   ),
   'path' => 
   array (
