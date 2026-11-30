@@ -53,21 +53,24 @@ class PricingStorefrontCatalog
         ?int $yearId = null,
         ?int $subjectId = null,
         ?string $curriculumType = null,
+        bool $isUrgent = false,
     ): array {
         $sessions = max(1, $sessions);
 
-        $tierUnit = $package->selectionUnitPrice($sessions);
+        $tierUnit = $package->selectionUnitPrice($sessions, $isUrgent);
         if ($tierUnit !== null) {
-            return ['unit' => $tierUnit, 'total' => round($tierUnit * $sessions, 2)];
+            $tierSessions = $isUrgent ? 1 : $sessions;
+
+            return ['unit' => $tierUnit, 'total' => round($tierUnit * $tierSessions, 2)];
         }
 
         $packageUnit = (float) $package->pricePerUnit();
-        $isOriginalCount = $package->isMixedPackage() || $sessions === (int) $package->units_count;
+        $isOriginalCount = ! $isUrgent && ($package->isMixedPackage() || $sessions === (int) $package->units_count);
         if ($isOriginalCount && (float) $package->price > 0) {
             return ['unit' => $packageUnit, 'total' => round((float) $package->price, 2)];
         }
 
-        $quote = $this->quoteForCheckout($package, $yearId, $subjectId, false, $sessions, $curriculumType);
+        $quote = $this->quoteForCheckout($package, $yearId, $subjectId, $isUrgent, $sessions, $curriculumType);
         if ($quote !== null && (float) $quote['total'] > 0) {
             return ['unit' => (float) $quote['unit'], 'total' => (float) $quote['total']];
         }
@@ -131,14 +134,12 @@ class PricingStorefrontCatalog
         }
 
         if ($isUrgent) {
+            // نفس منطق بطاقة التسعير: قاعدة المستعجلة أو سعر الباقة — بلا أرضية 1.2× تلقائية.
             $urgent = $this->urgentRule();
-            $unit = $urgent
-                ? $this->niceMoney((float) $urgent->price_per_session)
-                : $this->niceMoney(max($baseUnit, 1) * 1.2);
-            $premiumFloor = $this->niceMoney(max($baseUnit, 1) * 1.2);
-            if ($unit < $premiumFloor) {
-                $unit = $premiumFloor;
-            }
+            $unit = $package->tierUnitPrice('urgent')
+                ?? ($urgent && (float) $urgent->price_per_session > 0
+                    ? $this->niceMoney((float) $urgent->price_per_session)
+                    : $this->niceMoney(max($baseUnit, 1) * 1.2));
             $sessions = 1;
         } else {
             $unit = $this->unitAfterDiscount($baseUnit, $sessions, $standard);

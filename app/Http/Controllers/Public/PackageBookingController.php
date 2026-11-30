@@ -102,9 +102,11 @@ class PackageBookingController extends Controller
             }
         }
 
+        $isUrgent = $request->boolean('urgent') || $request->query('urgent') === '1';
+
         $weeklyOptions = CustomServicePackagePricingService::PRIVATE_WEEKLY_OPTIONS;
-        $weekly = $request->integer('weekly') ?: 2;
-        $weeks = $request->integer('weeks') ?: 4;
+        $weekly = $request->integer('weekly') ?: ($isUrgent ? 1 : 2);
+        $weeks = $request->integer('weeks') ?: ($isUrgent ? 1 : 4);
         if ($isMixed) {
             $sessions = max(1, (int) $servicePackage->units_count);
             $weekly = max(1, min(6, $weekly));
@@ -116,8 +118,8 @@ class PackageBookingController extends Controller
                 $weekly = 2;
             }
             $weeks = max(1, min(16, $weeks));
-            $sessions = $this->resolveSessionsCount($request, $weekly, $weeks);
-            ['unit' => $unit, 'total' => $total] = $this->selectionPricing($servicePackage, $sessions, $yearId, $subjectId, $curriculum);
+            $sessions = $this->resolveSessionsCount($request, $weekly, $weeks, $isUrgent);
+            ['unit' => $unit, 'total' => $total] = $this->selectionPricing($servicePackage, $sessions, $yearId, $subjectId, $curriculum, $isUrgent);
         }
 
         $subjectName = $subjectId
@@ -162,6 +164,7 @@ class PackageBookingController extends Controller
             'weekly' => $weekly,
             'weeks' => $weeks,
             'sessions' => $sessions,
+            'isUrgent' => $isUrgent,
             'unitPrice' => $unit,
             'totalPrice' => $total,
             'weeklyOptions' => $weeklyOptions,
@@ -173,57 +176,206 @@ class PackageBookingController extends Controller
         ]);
     }
 
+    public function mixedSchedule(Request $request, ServicePackage $servicePackage): View|RedirectResponse
+    {
+        abort_unless($servicePackage->is_active && $servicePackage->isMixedPackage(), 404);
+
+        $yearId = $request->filled('year') ? $request->integer('year') : null;
+        $curriculum = trim((string) $request->query('curriculum', $servicePackage->curriculum_type ?? ''));
+        $sessions = max(1, (int) $servicePackage->units_count);
+        $unit = (float) $servicePackage->pricePerUnit();
+        $total = round((float) $servicePackage->price, 2);
+
+        $subjectIds = collect($request->input('subjects', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+        if ($subjectIds === [] && $request->filled('subject')) {
+            $subjectIds = [(int) $request->integer('subject')];
+        }
+
+        $subjects = AcademicSubject::query()
+            ->whereIn('id', $subjectIds)
+            ->orderBy('order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+
+        if ($subjects->isEmpty()) {
+            return redirect()
+                ->route('public.package-booking.teachers', array_filter([
+                    'servicePackage' => $servicePackage->id,
+                    'year' => $yearId,
+                    'curriculum' => $curriculum !== '' ? $curriculum : null,
+                ]))
+                ->with('error', app()->getLocale() === 'ar'
+                    ? 'اختر مادة واحدة على الأقل ثم تابع لتحديد المواعيد.'
+                    : 'Select at least one subject, then continue to scheduling.');
+        }
+
+        $instructorMap = collect($request->input('instructors', []))
+            ->mapWithKeys(fn ($tid, $sid) => [(int) $sid => (int) $tid])
+            ->filter(fn ($tid) => $tid > 0);
+
+        $viewerTz = AppTimezone::forUser(auth()->user());
+        $sessionMinutes = (int) ($servicePackage->session_minutes ?: 60);
+        $subjectCards = $subjects->map(function (AcademicSubject $subject) use (
+            $yearId,
+            $curriculum,
+            $instructorMap,
+            $viewerTz,
+            $sessionMinutes,
+        ) {
+            $sid = (int) $subject->id;
+            $teachers = $this->teacherProfilesForBooking($yearId, $sid, $curriculum);
+            if ($teachers->isEmpty() && $yearId) {
+                $teachers = $this->teacherProfilesForBooking(null, $sid, $curriculum);
+            }
+            $instructorId = (int) ($instructorMap->get($sid) ?? 0);
+            $instructor = $instructorId > 0
+                ? User::query()->whereKey($instructorId)->whereIn('role', ['instructor', 'teacher'])->first()
+                : null;
+            $slotsPayload = $instructor
+                ? $this->slotsPayloadForInstructor((int) $instructor->id, $viewerTz, $sessionMinutes)
+                : ['slots' => collect(), 'slotsByDate' => []];
+
+            return [
+                'subject' => $subject,
+                'teachers' => $teachers,
+                'instructor' => $instructor,
+                'slots' => $slotsPayload['slots'],
+                'slotsByDate' => $slotsPayload['slotsByDate'],
+            ];
+        })->values();
+
+        return view('public.package-booking-mixed-schedule', [
+            'package' => $servicePackage,
+            'subjectCards' => $subjectCards,
+            'selectedSubjectIds' => $subjectIds,
+            'yearId' => $yearId,
+            'curriculum' => $curriculum,
+            'sessions' => $sessions,
+            'unitPrice' => $unit,
+            'totalPrice' => $total,
+            'viewerTz' => $viewerTz,
+            'cartCount' => PackageCart::count(),
+            'mcActive' => 'pricing',
+            'bodyClass' => 'mc-body--dir',
+            'pageTitle' => $servicePackage->name.' — '.(app()->getLocale() === 'ar' ? 'مواعيد الباقة' : 'Package schedule'),
+        ]);
+    }
+
+    public function addMixedToCart(Request $request, ServicePackage $servicePackage): RedirectResponse
+    {
+        abort_unless($servicePackage->is_active && $servicePackage->isMixedPackage(), 404);
+
+        $data = $request->validate([
+            'year_id' => ['nullable', 'integer'],
+            'curriculum_type' => ['nullable', 'string', 'max:32'],
+            'sessions' => ['nullable', 'integer', 'min:1', 'max:200'],
+            'subjects' => ['required', 'array', 'min:1'],
+            'subjects.*.subject_id' => ['required', 'integer'],
+            'subjects.*.instructor_id' => ['required', 'integer'],
+            'subjects.*.schedule_notes' => ['nullable', 'string', 'max:1000'],
+            'subjects.*.suggested_slots' => ['nullable', 'array'],
+            'subjects.*.suggested_slots.*' => ['string', 'max:64'],
+            'subjects.*.proposed' => ['nullable', 'array', 'max:'.PackageSlotProposalService::MAX_SLOTS],
+            'subjects.*.proposed.*.date' => ['nullable', 'date'],
+            'subjects.*.proposed.*.hour' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'subjects.*.proposed.*.minute' => ['nullable', 'in:00,15,30,45'],
+            'subjects.*.proposed.*.period' => ['nullable', 'in:AM,PM'],
+        ]);
+
+        $viewerTz = AppTimezone::forUser(auth()->user());
+        $lines = [];
+        foreach ($data['subjects'] as $row) {
+            $sid = (int) $row['subject_id'];
+            $iid = (int) $row['instructor_id'];
+            if ($sid < 1 || $iid < 1) {
+                continue;
+            }
+
+            $notes = trim((string) ($row['schedule_notes'] ?? ''));
+            $picked = collect($row['suggested_slots'] ?? [])->filter()->take(PackageSlotProposalService::MAX_SLOTS)
+                ->map(fn ($iso) => $this->formatSlotForNotes((string) $iso, $viewerTz))
+                ->filter()
+                ->all();
+            if ($picked !== []) {
+                $notes = trim($notes."\nمواعيد مختارة: ".implode(' ، ', $picked));
+            }
+            $proposedLabels = PackageSlotProposalService::parseCustomSlots($row['proposed'] ?? [], $viewerTz)
+                ->map(fn ($slot) => $this->formatSlotForNotes($slot->toIso8601String(), $viewerTz))
+                ->filter()
+                ->all();
+            if ($proposedLabels !== []) {
+                $notes = trim($notes."\nمواعيد مقترحة: ".implode(' ، ', $proposedLabels));
+            }
+
+            $lines[] = [
+                'subject_id' => $sid,
+                'instructor_id' => $iid,
+                'schedule_notes' => $notes !== '' ? $notes : null,
+            ];
+        }
+
+        if (count($lines) === 0) {
+            return back()->withInput()->with('error', 'اختر معلماً لكل مادة.');
+        }
+
+        try {
+            PackageCart::addMixedBundle([
+                'package_id' => (int) $servicePackage->id,
+                'year_id' => isset($data['year_id']) ? (int) $data['year_id'] : null,
+                'curriculum_type' => $data['curriculum_type'] ?? null,
+                'sessions' => (int) ($data['sessions'] ?? $servicePackage->units_count),
+                'subject_lines' => $lines,
+                'label' => $servicePackage->name,
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()
+            ->route('public.package-cart.index')
+            ->with('success', 'أُضيفت الباقة المتنوعة إلى السلة.');
+    }
+
     public function slots(Request $request, ServicePackage $servicePackage, User $instructor): View|RedirectResponse
     {
         abort_unless($servicePackage->is_active, 404);
         abort_unless(in_array($instructor->role, ['instructor', 'teacher'], true), 404);
 
+        if ($servicePackage->isMixedPackage()) {
+            $subjectId = $request->integer('subject') ?: null;
+
+            return redirect()->route('public.package-booking.mixed-schedule', array_filter([
+                'servicePackage' => $servicePackage->id,
+                'year' => $request->integer('year') ?: null,
+                'curriculum' => trim((string) $request->query('curriculum', '')) ?: null,
+                'subjects' => $subjectId ? [$subjectId] : $request->input('subjects', []),
+                'instructors' => $subjectId ? [$subjectId => (int) $instructor->id] : null,
+                'sessions' => $request->integer('sessions') ?: null,
+            ]));
+        }
+
         $yearId = $request->integer('year') ?: null;
         $subjectId = $request->integer('subject') ?: null;
         $curriculum = trim((string) $request->query('curriculum', ''));
-        $weekly = max(1, min(6, $request->integer('weekly') ?: 2));
-        $weeks = max(1, min(16, $request->integer('weeks') ?: 4));
-        if ($servicePackage->isMixedPackage()) {
-            $sessions = max(1, (int) $servicePackage->units_count);
-            $unit = (float) $servicePackage->pricePerUnit();
-            $total = round((float) $servicePackage->price, 2);
-        } else {
-            $sessions = $this->resolveSessionsCount($request, $weekly, $weeks);
-            ['unit' => $unit, 'total' => $total] = $this->selectionPricing($servicePackage, $sessions, $yearId, $subjectId, $curriculum);
-        }
+        $isUrgent = $request->boolean('urgent') || $request->query('urgent') === '1';
+        $weekly = max(1, min(6, $request->integer('weekly') ?: ($isUrgent ? 1 : 2)));
+        $weeks = max(1, min(16, $request->integer('weeks') ?: ($isUrgent ? 1 : 4)));
+        $sessions = $this->resolveSessionsCount($request, $weekly, $weeks, $isUrgent);
+        ['unit' => $unit, 'total' => $total] = $this->selectionPricing($servicePackage, $sessions, $yearId, $subjectId, $curriculum, $isUrgent);
 
         $viewerTz = AppTimezone::forUser(auth()->user());
-        $slots = OneToOneAvailabilityService::availableSlots(
+        $slotsPayload = $this->slotsPayloadForInstructor(
             (int) $instructor->id,
-            now(),
-            now()->addDays(21),
+            $viewerTz,
             (int) ($servicePackage->session_minutes ?: 60)
-        )->map(function (array $slot) use ($viewerTz) {
-            /** @var Carbon $starts */
-            $starts = $slot['starts_at']->copy()->utc();
-            $local = $starts->copy()->timezone($viewerTz);
-            $hour = (int) $local->format('G');
-            $period = $hour < 12 ? 'AM' : 'PM';
-            $periodAr = $hour < 12 ? 'صباحاً (AM)' : 'مساءً (PM)';
-
-            return [
-                'starts_at' => $starts->toIso8601String(),
-                'label' => $local->locale(app()->getLocale())->translatedFormat('D j M، g:i').' '.$periodAr,
-                'period' => $period,
-                'date' => $local->format('Y-m-d'),
-                'date_label' => $local->locale(app()->getLocale())->translatedFormat('l j F'),
-                'time_label' => $local->format('g:i A'),
-            ];
-        })->values();
-
-        $slotsByDate = $slots->groupBy('date')->map(fn ($group) => [
-            'label' => $group->first()['date_label'],
-            'slots' => $group->map(fn (array $slot) => [
-                'iso' => $slot['starts_at'],
-                'time' => $slot['time_label'],
-                'period' => $slot['period'],
-            ])->values()->all(),
-        ])->all();
+        );
+        $slots = $slotsPayload['slots'];
+        $slotsByDate = $slotsPayload['slotsByDate'];
 
         $profile = $instructor->instructorProfile;
 
@@ -239,6 +391,7 @@ class PackageBookingController extends Controller
             'weekly' => $weekly,
             'weeks' => $weeks,
             'sessions' => $sessions,
+            'isUrgent' => $isUrgent,
             'unitPrice' => $unit,
             'totalPrice' => $total,
             'viewerTz' => $viewerTz,
@@ -269,6 +422,7 @@ class PackageBookingController extends Controller
             'weekly_sessions' => ['nullable', 'integer', 'min:1', 'max:6'],
             'weeks' => ['nullable', 'integer', 'min:1', 'max:16'],
             'sessions' => ['nullable', 'integer', 'min:1', 'max:200'],
+            'urgent' => ['nullable', 'boolean'],
             'schedule_notes' => ['nullable', 'string', 'max:1000'],
             'suggested_slots' => ['nullable', 'array'],
             'suggested_slots.*' => ['string', 'max:64'],
@@ -279,9 +433,10 @@ class PackageBookingController extends Controller
             'proposed.*.period' => ['nullable', 'in:AM,PM'],
         ]);
 
-        $weekly = (int) ($data['weekly_sessions'] ?? 2);
-        $weeks = (int) ($data['weeks'] ?? 4);
-        $sessions = (int) ($data['sessions'] ?? ($weekly * $weeks));
+        $isUrgent = $request->boolean('urgent') || $request->query('urgent') === '1';
+        $weekly = (int) ($data['weekly_sessions'] ?? ($isUrgent ? 1 : 2));
+        $weeks = (int) ($data['weeks'] ?? ($isUrgent ? 1 : 4));
+        $sessions = $isUrgent ? 1 : (int) ($data['sessions'] ?? ($weekly * $weeks));
 
         $notes = trim((string) ($data['schedule_notes'] ?? ''));
         $viewerTz = AppTimezone::forUser(auth()->user());
@@ -316,6 +471,7 @@ class PackageBookingController extends Controller
                 'subject_id' => $subjectId,
                 'curriculum_type' => $data['curriculum_type'] ?? null,
                 'instructor_id' => isset($data['instructor_id']) ? (int) $data['instructor_id'] : null,
+                'urgent' => $isUrgent,
                 'weekly_sessions' => $weekly,
                 'sessions' => $sessions,
                 'schedule_notes' => $notes !== '' ? $notes : null,
@@ -333,8 +489,12 @@ class PackageBookingController extends Controller
     /**
      * عدد الحصص = حصص/أسبوع × الأسابيع عند تغيير أيٍّ منهما؛ وإلا العدد القادم من بطاقة الباقة (sessions).
      */
-    private function resolveSessionsCount(Request $request, int $weekly, int $weeks): int
+    private function resolveSessionsCount(Request $request, int $weekly, int $weeks, bool $isUrgent = false): int
     {
+        if ($isUrgent) {
+            return 1;
+        }
+
         if ($request->filled('sessions') && ! $request->filled('weekly') && ! $request->filled('weeks')) {
             return max(1, min(200, $request->integer('sessions')));
         }
@@ -345,9 +505,15 @@ class PackageBookingController extends Controller
     /**
      * @return array{unit: float, total: float}
      */
-    private function selectionPricing(ServicePackage $package, int $sessions, ?int $yearId = null, ?int $subjectId = null, ?string $curriculum = null): array
-    {
-        return app(PricingStorefrontCatalog::class)->quoteForSelection($package, $sessions, $yearId, $subjectId, $curriculum);
+    private function selectionPricing(
+        ServicePackage $package,
+        int $sessions,
+        ?int $yearId = null,
+        ?int $subjectId = null,
+        ?string $curriculum = null,
+        bool $isUrgent = false,
+    ): array {
+        return app(PricingStorefrontCatalog::class)->quoteForSelection($package, $sessions, $yearId, $subjectId, $curriculum, $isUrgent);
     }
 
     /**
@@ -412,6 +578,46 @@ class PackageBookingController extends Controller
         }
     }
 
+    /**
+     * @return array{slots: \Illuminate\Support\Collection, slotsByDate: array<string, array{label: string, slots: list<array{iso: string, time: string, period: string}>}>}
+     */
+    private function slotsPayloadForInstructor(int $instructorId, string $viewerTz, int $sessionMinutes): array
+    {
+        $slots = OneToOneAvailabilityService::availableSlots(
+            $instructorId,
+            now(),
+            now()->addDays(21),
+            $sessionMinutes
+        )->map(function (array $slot) use ($viewerTz) {
+            /** @var Carbon $starts */
+            $starts = $slot['starts_at']->copy()->utc();
+            $local = $starts->copy()->timezone($viewerTz);
+            $hour = (int) $local->format('G');
+            $period = $hour < 12 ? 'AM' : 'PM';
+            $periodAr = $hour < 12 ? 'صباحاً (AM)' : 'مساءً (PM)';
+
+            return [
+                'starts_at' => $starts->toIso8601String(),
+                'label' => $local->locale(app()->getLocale())->translatedFormat('D j M، g:i').' '.$periodAr,
+                'period' => $period,
+                'date' => $local->format('Y-m-d'),
+                'date_label' => $local->locale(app()->getLocale())->translatedFormat('l j F'),
+                'time_label' => $local->format('g:i A'),
+            ];
+        })->values();
+
+        $slotsByDate = $slots->groupBy('date')->map(fn ($group) => [
+            'label' => $group->first()['date_label'],
+            'slots' => $group->map(fn (array $slot) => [
+                'iso' => $slot['starts_at'],
+                'time' => $slot['time_label'],
+                'period' => $slot['period'],
+            ])->values()->all(),
+        ])->all();
+
+        return ['slots' => $slots, 'slotsByDate' => $slotsByDate];
+    }
+
     public function cart(): View
     {
         return view('public.package-cart', [
@@ -451,16 +657,32 @@ class PackageBookingController extends Controller
             return redirect()->route('public.package-cart.index')->with('error', 'باقة غير صالحة في السلة.');
         }
 
-        session(['package_checkout_prefs.'.$package->id => [
-            'subjects' => array_values(array_filter(array_map(fn ($i) => (int) ($i['subject_id'] ?? 0), $items))),
-            'teachers' => collect($items)
-                ->filter(fn ($i) => ! empty($i['instructor_id']) && ! empty($i['subject_id']))
-                ->mapWithKeys(fn ($i) => [(int) $i['subject_id'] => (int) $i['instructor_id']])
-                ->all(),
-            'schedule_notes' => collect($items)->pluck('schedule_notes')->filter()->implode("\n---\n"),
-            'cart_items' => $items,
-            'cart_total' => PackageCart::total(),
-        ]]);
+        $mixedLine = collect($items)->first(fn ($i) => ! empty($i['mixed_bundle']) && ! empty($i['mixed_subjects']));
+        if ($mixedLine) {
+            $mixedSubjects = (array) ($mixedLine['mixed_subjects'] ?? []);
+            session(['package_checkout_prefs.'.$package->id => [
+                'subjects' => collect($mixedSubjects)->pluck('subject_id')->map(fn ($id) => (int) $id)->filter()->unique()->values()->all(),
+                'teachers' => collect($mixedSubjects)
+                    ->mapWithKeys(fn ($row) => [(int) ($row['subject_id'] ?? 0) => (int) ($row['instructor_id'] ?? 0)])
+                    ->filter(fn ($tid, $sid) => $sid > 0 && $tid > 0)
+                    ->all(),
+                'schedule_notes' => trim((string) ($mixedLine['schedule_notes'] ?? '')),
+                'cart_items' => [$mixedLine],
+                'cart_total' => (float) ($mixedLine['total'] ?? PackageCart::total()),
+                'mixed_bundle' => true,
+            ]]);
+        } else {
+            session(['package_checkout_prefs.'.$package->id => [
+                'subjects' => array_values(array_filter(array_map(fn ($i) => (int) ($i['subject_id'] ?? 0), $items))),
+                'teachers' => collect($items)
+                    ->filter(fn ($i) => ! empty($i['instructor_id']) && ! empty($i['subject_id']))
+                    ->mapWithKeys(fn ($i) => [(int) $i['subject_id'] => (int) $i['instructor_id']])
+                    ->all(),
+                'schedule_notes' => collect($items)->pluck('schedule_notes')->filter()->implode("\n---\n"),
+                'cart_items' => $items,
+                'cart_total' => PackageCart::total(),
+            ]]);
+        }
 
         return redirect()->route('public.service-packages.checkout', array_filter([
             'servicePackage' => $package->id,

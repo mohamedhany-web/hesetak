@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="refresh" content="0;url={{ $redirectUrl }}">
   <title>{{ app()->getLocale() === 'ar' ? 'جاري التحويل للدفع…' : 'Redirecting to payment…' }} — {{ __('landing.nav.brand') }}</title>
   <style>
     body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;background:radial-gradient(120% 80% at 50% 0%,#eef4fb 0%,#f7f4ea 55%,#f4f7fb 100%);color:#16365f}
@@ -34,14 +35,12 @@
   <script>
     (function () {
       var url = @json($redirectUrl);
-      var form = document.getElementById('nl-form');
+      // Location redirect — CSP form-action often blocks cross-origin form.submit() on production.
       try {
-        if (form) {
-          form.submit();
-          return;
-        }
-      } catch (e) {}
-      window.location.replace(url);
+        window.location.replace(url);
+      } catch (e) {
+        window.location.href = url;
+      }
     })();
   </script>
 </body>

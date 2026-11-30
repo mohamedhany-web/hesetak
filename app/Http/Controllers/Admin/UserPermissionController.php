@@ -32,7 +32,7 @@ class UserPermissionController extends Controller
      */
     public function show(User $user)
     {
-        $user->loadMissing(['roles.permissions']);
+        $user->loadMissing(['roles.permissions', 'employeeJob']);
 
         // الحصول على جميع الصلاحيات (من الأدوار + المباشرة)
         $rolePermissions = $user->roles
@@ -51,6 +51,15 @@ class UserPermissionController extends Controller
             ->orderBy('display_name')
             ->get();
 
+        $jobPermissionKeys = [];
+        $jobRbacImplied = [];
+        if ($user->isEmployee()) {
+            $jobPermissionKeys = $user->usesCustomEmployeePermissions()
+                ? $user->effectiveEmployeePermissions()
+                : (is_array($user->employeeJob?->permissions) ? $user->employeeJob->permissions : []);
+            $jobRbacImplied = \App\Support\EmployeePermissionCatalog::rbacPermissionsImpliedBy($jobPermissionKeys);
+        }
+
         return view('admin.user-permissions.show', compact(
             'user',
             'allUserPermissions',
@@ -58,6 +67,8 @@ class UserPermissionController extends Controller
             'rolePermissions',
             'directPermissions',
             'allRoles',
+            'jobPermissionKeys',
+            'jobRbacImplied',
         ));
     }
 

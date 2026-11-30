@@ -67,7 +67,7 @@
             : 'This email and password are your future login. After signup you complete your profile.' }}</p>
         </header>
 
-        <form method="POST" action="{{ route('public.tutor.apply.register') }}" class="mc-ta-form">
+        <form method="POST" action="{{ route('public.tutor.apply.register') }}" class="mc-ta-form" autocomplete="off">
           @csrf
           <div class="mc-ta-grid">
             <div class="mc-ta-field is-wide">
@@ -78,7 +78,7 @@
 
             <div class="mc-ta-field">
               <label for="email">{{ $isRtl ? 'البريد الإلكتروني' : 'Email' }} <span class="mc-ta-req">*</span></label>
-              <input class="mc-input" id="email" type="email" name="email" value="{{ old('email') }}" required dir="ltr" autocomplete="email" placeholder="name@example.com">
+              <input class="mc-input" id="email" type="email" name="email" value="{{ old('email') }}" required dir="ltr" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="name@example.com">
               @error('email')<p class="mc-ta-err">{{ $message }}</p>@enderror
             </div>
 
@@ -94,7 +94,7 @@
                     >{{ $country['dial_code'] }} · {{ $isRtl ? ($country['name_ar'] ?? $country['name_en'] ?? '') : ($country['name_en'] ?? $country['name_ar'] ?? '') }}</option>
                   @endforeach
                 </select>
-                <input class="mc-input" id="phone" type="tel" name="phone" value="{{ old('phone') }}" required dir="ltr" autocomplete="tel-national" inputmode="numeric" maxlength="15" placeholder="{{ $pickedCountry['placeholder'] ?? '5xxxxxxxx' }}" style="flex:1">
+                <input class="mc-input" id="phone" type="tel" name="phone" value="{{ old('phone') }}" required dir="ltr" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" inputmode="numeric" maxlength="15" placeholder="{{ $pickedCountry['placeholder'] ?? '5xxxxxxxx' }}" style="flex:1">
               </div>
               <p class="mc-ta-help">{{ $isRtl ? 'اختر كود الدولة ثم أدخل الرقم المحلي بدون كود الدولة.' : 'Pick a country code, then enter the national number without the dial code.' }}</p>
               @error('country_code')<p class="mc-ta-err">{{ $message }}</p>@enderror
@@ -103,14 +103,14 @@
 
             <div class="mc-ta-field">
               <label for="password">{{ $isRtl ? 'كلمة المرور' : 'Password' }} <span class="mc-ta-req">*</span></label>
-              <input class="mc-input" id="password" type="password" name="password" required minlength="8" maxlength="72" pattern="(?=.*[A-Za-z\u0600-\u06FF])(?=.*\d).{8,}" autocomplete="new-password" title="{{ __('auth.password_rules_hint') }}">
+              <input class="mc-input" id="password" type="password" name="password" required minlength="8" maxlength="72" pattern="(?=.*[A-Za-z\u0600-\u06FF])(?=.*\d).{8,}" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" title="{{ __('auth.password_rules_hint') }}">
               <p class="mc-ta-help">{{ __('auth.password_rules_hint') }}</p>
               @error('password')<p class="mc-ta-err">{{ $message }}</p>@enderror
             </div>
 
             <div class="mc-ta-field">
               <label for="password_confirmation">{{ $isRtl ? 'تأكيد كلمة المرور' : 'Confirm password' }} <span class="mc-ta-req">*</span></label>
-              <input class="mc-input" id="password_confirmation" type="password" name="password_confirmation" required minlength="8" maxlength="72" autocomplete="new-password">
+              <input class="mc-input" id="password_confirmation" type="password" name="password_confirmation" required minlength="8" maxlength="72" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')">
             </div>
           </div>
 

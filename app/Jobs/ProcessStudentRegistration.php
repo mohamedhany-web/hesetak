@@ -50,16 +50,7 @@ class ProcessStudentRegistration implements ShouldQueue
             app(\App\Services\StatisticsCacheService::class)->clearStats('user_stats');
 
             try {
-                app(\App\Services\PlatformNotifier::class)->notify($user, [
-                    'title' => 'مرحباً بك في حصتك',
-                    'message' => 'تم إنشاء حسابك بنجاح. ابدأ بحجز حصة أو استكشف المناهج والكورسات من لوحة الطالب.',
-                    'type' => 'system',
-                    'priority' => 'normal',
-                    'action_url' => '/dashboard',
-                    'action_text' => 'لوحة الطالب',
-                    'sender_id' => null,
-                    'data' => ['source' => 'student_registration'],
-                ]);
+                app(\App\Services\RegistrationWelcomeNotifier::class)->notifyStudent($user);
             } catch (\Throwable $notifyError) {
                 Log::warning('Welcome notification failed', [
                     'user_id' => $user->id,

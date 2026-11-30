@@ -272,6 +272,7 @@ return [
     'pricing_filter_all_stages' => 'كل المراحل',
     'pricing_filter_all_tracks' => 'كل المناهج',
     'pricing_filter_all_subjects' => 'كل المواد',
+    'package_booking_subjects_in_package' => 'المواد داخل الباقة',
     'pricing_filter_search' => 'ابحث في الباقات',
     'pricing_filter_search_placeholder' => 'اسم الباقة أو عدد الحصص',
     'pricing_filter_reset' => 'مسح التصفية',

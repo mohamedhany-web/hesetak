@@ -1286,6 +1286,17 @@ function videoPlayer() {
     }
     window.initLectureVideoWithQuestions = function(container, lecture, platform, url, courseId, lectureId) {
         if (!container || !lecture) return;
+        // الرابط يتغلّب على video_platform المخزّن (مثلاً bunny لرابط youtu.be).
+        url = (url && String(url).trim()) || (lecture.recording_url && String(lecture.recording_url).trim()) || '';
+        if (url) {
+            if (getYoutubeVideoId(url)) {
+                platform = 'youtube';
+            } else if (getVimeoVideoId(url)) {
+                platform = 'vimeo';
+            } else if (url.includes('mediadelivery.net')) {
+                platform = 'bunny';
+            }
+        }
         var questions = (lecture.video_questions && lecture.video_questions.length) ? lecture.video_questions : [];
         var shownIds = new Set();
         var currentQuestion = null;

@@ -32,7 +32,11 @@
           <p style="margin:.35rem 0 0;color:var(--mc-muted);font-size:.9rem">
             {{ (int)($item['sessions'] ?? 0) }} {{ $isRtl ? 'حصة' : 'sessions' }}
             @if(!empty($item['weekly_sessions'])) · {{ (int)$item['weekly_sessions'] }} {{ $isRtl ? '/أسبوع' : '/week' }} @endif
-            @if(!empty($item['instructor_id'])) · {{ $isRtl ? 'معلم #' : 'Teacher #' }}{{ (int)$item['instructor_id'] }} @endif
+            @if(!empty($item['mixed_subjects']))
+              · {{ count($item['mixed_subjects']) }} {{ $isRtl ? 'مواد' : 'subjects' }}
+            @elseif(!empty($item['instructor_id']))
+              · {{ $isRtl ? 'معلم #' : 'Teacher #' }}{{ (int)$item['instructor_id'] }}
+            @endif
           </p>
           @if(!empty($item['schedule_notes']))
             <p style="margin:.35rem 0 0;font-size:.85rem;white-space:pre-wrap">{{ \Illuminate\Support\Str::limit($item['schedule_notes'], 180) }}</p>

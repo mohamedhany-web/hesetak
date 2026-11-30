@@ -108,16 +108,16 @@
                     @endif
                     <span class="st-notif-card__when">{{ $notification->created_at?->diffForHumans() }}</span>
                 </div>
-                <h3>{{ $notification->title }}</h3>
-                <p class="st-notif-card__msg">{{ \Illuminate\Support\Str::limit((string) $notification->message, 160) }}</p>
+                <h3>{{ $notification->localizedTitle() }}</h3>
+                <p class="st-notif-card__msg">{{ \Illuminate\Support\Str::limit($notification->localizedMessage(), 160) }}</p>
                 <p class="st-notif-card__meta">
                     {{ __('student_timeline.notif_from', ['name' => $notification->sender->name ?? __('student_timeline.system')]) }}
                 </p>
             </div>
             <div class="st-notif-card__foot">
-                @if($notification->action_url && $notification->action_text)
+                @if($notification->action_url && ($notification->localizedActionText() ?: $notification->action_text))
                     <a href="{{ route('notifications.go', $notification) }}" class="st-pill st-pill--solid">
-                        {{ $notification->action_text }}
+                        {{ $notification->localizedActionText() ?: $notification->action_text }}
                     </a>
                 @endif
                 <a href="{{ route('notifications.show', $notification) }}" class="st-pill st-pill--outline">

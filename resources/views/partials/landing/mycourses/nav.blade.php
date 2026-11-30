@@ -1,4 +1,7 @@
 @php
+    use App\Models\AcademicYear;
+    use App\Models\ServicePackage;
+
     $isRtl = $isRtl ?? (app()->getLocale() === 'ar');
     $packageCartCount = (int) \App\Services\PackageCart::count();
     $langSwitch = $langSwitch ?? fn (string $lang) => request()->fullUrlWithQuery(array_merge(request()->query(), ['lang' => $lang]));
@@ -8,6 +11,19 @@
     $navCourses = $mcActive === 'courses' || request()->routeIs('public.courses*');
     $navPricing = $mcActive === 'pricing' || request()->routeIs('public.pricing');
     $navTeachers = $mcActive === 'for-teachers' || request()->routeIs('public.for-teachers');
+    $navPricingYears = AcademicYear::query()->publicCatalog()->ordered()->get(['id', 'name', 'slug']);
+    $navDiversePackage = ServicePackage::query()->storefront()->ordered()->first()
+        ?? ServicePackage::query()->storefront()->first();
+    $navDiverseUrl = $navDiversePackage
+        ? route('public.package-booking.teachers', $navDiversePackage)
+        : route('public.service-packages.index', ['catalog' => 1]).'#private-builder';
+    $navRoutePackage = request()->route('servicePackage');
+    $navRoutePackageId = $navRoutePackage instanceof ServicePackage
+        ? (int) $navRoutePackage->id
+        : (int) $navRoutePackage;
+    $navDiverseActive = $navDiversePackage
+        && request()->routeIs('public.package-booking.teachers')
+        && $navRoutePackageId === (int) $navDiversePackage->id;
 @endphp
 @include('partials.landing.mycourses.topbar')
 <header class="mc-nav" id="mc-nav">
@@ -18,7 +34,30 @@
       <a href="{{ route('public.instructors.index') }}" class="{{ $navInstructors ? 'is-active' : '' }}">{{ __('landing.mc.nav.instructors') }}</a>
       <a href="{{ route('public.curricula') }}" class="{{ $navCurricula ? 'is-active' : '' }}">{{ __('landing.mc.nav.curricula') }}</a>
       <a href="{{ route('public.courses') }}" class="{{ $navCourses ? 'is-active' : '' }}">{{ __('landing.mc.nav.courses') }}</a>
-      <a href="{{ route('public.pricing') }}" class="{{ $navPricing ? 'is-active' : '' }}">{{ __('landing.mc.nav.pricing') }}</a>
+      <div class="mc-nav__dropdown {{ $navPricing ? 'is-active' : '' }}">
+        <button
+          type="button"
+          class="mc-nav__drop-btn {{ $navPricing ? 'is-active' : '' }}"
+          aria-expanded="false"
+          aria-haspopup="true"
+          aria-controls="mc-nav-pricing-menu"
+          id="mc-nav-pricing-trigger"
+        >
+          {{ __('landing.mc.nav.pricing') }}
+          <i class="fas fa-chevron-down mc-nav__drop-chevron" aria-hidden="true"></i>
+        </button>
+        <div class="mc-nav__drop-menu" id="mc-nav-pricing-menu" role="menu" aria-labelledby="mc-nav-pricing-trigger">
+          <a href="{{ route('public.pricing') }}#mc-pricing-storefront" role="menuitem" class="{{ $navPricing && ! request()->query('year') ? 'is-on' : '' }}">{{ __('public.pricing_filter_all_stages') }}</a>
+          @foreach($navPricingYears as $navYear)
+            <a
+              href="{{ route('public.pricing', ['year' => $navYear->id]) }}#mc-pricing-storefront"
+              role="menuitem"
+              class="{{ $navPricing && (int) request()->query('year') === (int) $navYear->id ? 'is-on' : '' }}"
+            >{{ \App\Support\LocalizedCatalogLabel::text($navYear->name) }}</a>
+          @endforeach
+        </div>
+      </div>
+      <a href="{{ $navDiverseUrl }}" class="{{ $navDiverseActive ? 'is-active' : '' }}">{{ __('public.pricing_diverse_cta') }}</a>
       <a href="{{ route('public.search') }}" class="{{ request()->routeIs('public.search') ? 'is-active' : '' }}" aria-label="{{ __('landing.nav.search') }}"><i class="fas fa-search" aria-hidden="true"></i> {{ __('landing.nav.search') }}</a>
       @if(! auth()->check() || (! auth()->user()?->isStudent() && ! auth()->user()?->isParent()))
         <a href="{{ route('public.for-teachers') }}" class="{{ $navTeachers ? 'is-active' : '' }}">{{ __('landing.mc.nav.for_teachers') }}</a>
@@ -63,7 +102,17 @@
       <a href="{{ route('public.instructors.index') }}" class="{{ $navInstructors ? 'is-active' : '' }}">{{ __('landing.mc.nav.instructors') }}</a>
       <a href="{{ route('public.curricula') }}" class="{{ $navCurricula ? 'is-active' : '' }}">{{ __('landing.mc.nav.curricula') }}</a>
       <a href="{{ route('public.courses') }}" class="{{ $navCourses ? 'is-active' : '' }}">{{ __('landing.mc.nav.courses') }}</a>
-      <a href="{{ route('public.pricing') }}" class="{{ $navPricing ? 'is-active' : '' }}">{{ __('landing.mc.nav.pricing') }}</a>
+      <details class="mc-drawer__group" {{ $navPricing ? 'open' : '' }}>
+        <summary class="{{ $navPricing ? 'is-active' : '' }}">{{ __('landing.mc.nav.pricing') }}</summary>
+        <a href="{{ route('public.pricing') }}#mc-pricing-storefront" class="{{ $navPricing && ! request()->query('year') ? 'is-active' : '' }}">{{ __('public.pricing_filter_all_stages') }}</a>
+        @foreach($navPricingYears as $navYear)
+          <a
+            href="{{ route('public.pricing', ['year' => $navYear->id]) }}#mc-pricing-storefront"
+            class="mc-drawer__sublink {{ $navPricing && (int) request()->query('year') === (int) $navYear->id ? 'is-active' : '' }}"
+          >{{ \App\Support\LocalizedCatalogLabel::text($navYear->name) }}</a>
+        @endforeach
+      </details>
+      <a href="{{ $navDiverseUrl }}" class="{{ $navDiverseActive ? 'is-active' : '' }}">{{ __('public.pricing_diverse_cta') }}</a>
       <a href="{{ route('public.search') }}" class="{{ request()->routeIs('public.search') ? 'is-active' : '' }}">{{ __('landing.nav.search') }}</a>
       <a href="{{ route('public.package-cart.index') }}" class="{{ request()->routeIs('public.package-cart.*') ? 'is-active' : '' }}">
         <i class="fas fa-shopping-cart" aria-hidden="true"></i>

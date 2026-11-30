@@ -72,6 +72,8 @@ class SecurityHeadersMiddleware
 
         // فواتيرك: الإطارات والنماذج والسكربتات الديناميكية من نطاقهم (blob: لمسار احتياطي fetch→Blob على صفحة الدفع)
         $fawaterkCsp = ' https://app.fawaterk.com https://staging.fawaterk.com https://*.fawaterk.com https://fawaterk.com https://www.fawaterk.com https://*.fawaterak.xyz';
+        $neoleapCsp = ' https://digitalpayments.neoleap.com.sa';
+        $videoEmbedCsp = ' https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://vimeo.com';
 
         $csp = "default-src 'self'; ".
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: ".
@@ -79,7 +81,9 @@ class SecurityHeadersMiddleware
             'https://cdn.jsdelivr.net '.
             'https://cdnjs.cloudflare.com '.
             'https://unpkg.com '.
-            'https://fonts.googleapis.com'.
+            'https://fonts.googleapis.com '.
+            'https://www.youtube.com https://s.ytimg.com '.
+            'https://player.vimeo.com'.
             $liveOrigin.
             $fawaterkCsp.'; '.
             "style-src 'self' 'unsafe-inline' ".
@@ -98,12 +102,14 @@ class SecurityHeadersMiddleware
             'https://iframe.mediadelivery.net '.
             'https://player.mediadelivery.net '.
             'https://view.officeapps.live.com '.
+            $videoEmbedCsp.
             $liveOrigin.
             $fawaterkCsp.'; '.
             "object-src 'none'; ".
             "base-uri 'self'; ".
             "form-action 'self'".
-            $fawaterkCsp.'; '.
+            $fawaterkCsp.
+            $neoleapCsp.'; '.
             "worker-src 'self' blob:; ".
             "manifest-src 'self';";
 

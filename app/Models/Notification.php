@@ -203,6 +203,45 @@ class Notification extends Model
     }
 
     /**
+     * عنوان/نص الإشعار حسب لغة الواجهة عند وجود ترجمة في data.i18n.
+     */
+    public function localizedTitle(?string $locale = null): string
+    {
+        return $this->localizedI18nField('title', $locale);
+    }
+
+    public function localizedMessage(?string $locale = null): string
+    {
+        return $this->localizedI18nField('message', $locale);
+    }
+
+    public function localizedActionText(?string $locale = null): ?string
+    {
+        $text = $this->localizedI18nField('action_text', $locale, allowEmpty: true);
+
+        return $text !== '' ? $text : ($this->action_text ?: null);
+    }
+
+    private function localizedI18nField(string $field, ?string $locale, bool $allowEmpty = false): string
+    {
+        $locale = $locale ?: app()->getLocale();
+        $locale = $locale === 'en' ? 'en' : 'ar';
+        $data = is_array($this->data) ? $this->data : [];
+        $i18n = is_array($data['i18n'] ?? null) ? $data['i18n'] : [];
+        $bucket = is_array($i18n[$locale] ?? null) ? $i18n[$locale] : [];
+        $value = trim((string) ($bucket[$field] ?? ''));
+        if ($value !== '' || $allowEmpty) {
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        $fallback = trim((string) ($this->getAttribute($field) ?? ''));
+
+        return $fallback;
+    }
+
+    /**
      * التحقق من انتهاء صلاحية الإشعار
      */
     public function isExpired()

@@ -145,12 +145,6 @@
     <div class="mc-pric-filter" aria-labelledby="mc-pric-stage-label" id="mc-pric-stage-block">
       <h2 id="mc-pric-stage-label" class="mc-pric-filter__label">2. {{ __('public.pricing_filter_stage') }}</h2>
       <p class="mc-pric-filter__hint">{{ __('public.pricing_filter_stage_hint') }}</p>
-      <p class="mc-pric-diverse-row">
-        <a href="{{ $diverseTeachersUrl }}" class="mc-pric-diverse">
-          <i class="fas fa-layer-group" aria-hidden="true"></i>
-          <span>{{ __('public.pricing_diverse_cta') }}</span>
-        </a>
-      </p>
       <div class="mc-pric-stages" role="tablist" aria-label="{{ __('public.pricing_filter_stage') }}">
         <div class="mc-pric-stages__bar">
           <div class="mc-pric-stages__scroll">
@@ -176,19 +170,47 @@
       <h2 id="mc-pric-subject-label" class="mc-pric-filter__label">3. {{ __('public.pricing_filter_subject') }}</h2>
       <p class="mc-pric-filter__hint">{{ __('public.pricing_filter_subject_hint') }}</p>
       @if($subjects->isNotEmpty())
-        <div class="mc-pric-subjects" role="list">
-          @foreach($subjects as $subject)
-            @php
-              $sid = (int) $subject->id;
-              $isSubjectOn = in_array($sid, $selSubjects, true);
-              $nextIds = $isSubjectOn
-                ? array_values(array_filter($selSubjects, fn ($id) => (int) $id !== $sid))
-                : array_values(array_unique(array_merge($selSubjects, [$sid])));
-              $subjectHref = $stageUrl($selYear ? (int) $selYear : null, $nextIds !== [] ? $nextIds : null);
-            @endphp
-            <a href="{{ $subjectHref }}" class="mc-pric-chip {{ $isSubjectOn ? 'is-on' : '' }}" role="listitem">{{ \App\Support\LocalizedCatalogLabel::text($subject->name) }}</a>
-          @endforeach
-        </div>
+        @php
+          $subjectSummary = __('public.pricing_filter_all_subjects');
+          if ($selSubjects !== []) {
+              $picked = $subjects
+                  ->filter(fn ($s) => in_array((int) $s->id, $selSubjects, true))
+                  ->map(fn ($s) => \App\Support\LocalizedCatalogLabel::text($s->name))
+                  ->values();
+              if ($picked->isNotEmpty()) {
+                  $subjectSummary = $picked->count() > 2
+                      ? $picked->take(2)->implode($isRtl ? '، ' : ', ').' +' .($picked->count() - 2)
+                      : $picked->implode($isRtl ? '، ' : ', ');
+              }
+          }
+        @endphp
+        <details class="mc-pric-subject-drop" {{ $selSubjects !== [] ? 'open' : '' }}>
+          <summary class="mc-pric-subject-drop__summary">
+            <span class="mc-pric-subject-drop__label">{{ $subjectSummary }}</span>
+            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+          </summary>
+          <div class="mc-pric-subject-drop__panel" role="list">
+            <a
+              href="{{ $stageUrl($selYear ? (int) $selYear : null, null) }}"
+              class="mc-pric-subject-drop__opt {{ $selSubjects === [] ? 'is-on' : '' }}"
+              role="listitem"
+            >{{ __('public.pricing_filter_all_subjects') }}</a>
+            @foreach($subjects as $subject)
+              @php
+                $sid = (int) $subject->id;
+                $isSubjectOn = in_array($sid, $selSubjects, true);
+                $nextIds = $isSubjectOn
+                  ? array_values(array_filter($selSubjects, fn ($id) => (int) $id !== $sid))
+                  : array_values(array_unique(array_merge($selSubjects, [$sid])));
+                $subjectHref = $stageUrl($selYear ? (int) $selYear : null, $nextIds !== [] ? $nextIds : null);
+              @endphp
+              <a href="{{ $subjectHref }}" class="mc-pric-subject-drop__opt {{ $isSubjectOn ? 'is-on' : '' }}" role="listitem">
+                <span class="mc-pric-subject-drop__check" aria-hidden="true">@if($isSubjectOn)<i class="fas fa-check"></i>@endif</span>
+                <span>{{ \App\Support\LocalizedCatalogLabel::text($subject->name) }}</span>
+              </a>
+            @endforeach
+          </div>
+        </details>
       @else
         <div class="mc-empty mc-empty--soft">{{ __('public.pricing_subjects_empty') }}</div>
       @endif
@@ -294,13 +316,13 @@
                 <div class="mc-pric-card__prices">
                   @foreach(($card['price_options'] ?? []) as $opt)
                     <a href="{{ $opt['href'] }}" class="mc-pric-price {{ !empty($opt['is_urgent']) ? 'is-urgent' : '' }}">
+                      <span class="mc-pric-price__unit">{{ $opt['unit_label'] ?? '' }}</span>
                       <span class="mc-pric-price__label">
                         @if(!empty($opt['is_urgent']))
                           <i class="fas fa-bolt" aria-hidden="true"></i>
                         @endif
                         {{ $opt['label'] }}
                       </span>
-                      <span class="mc-pric-price__unit">{{ $opt['unit_label'] }} · {{ format_money((float) ($opt['total'] ?? 0), 0) }}</span>
                     </a>
                   @endforeach
                 </div>

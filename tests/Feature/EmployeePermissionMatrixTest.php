@@ -294,6 +294,30 @@ class EmployeePermissionMatrixTest extends TestCase
         $this->assertContains('hr_directory', $keys);
     }
 
+    public function test_academic_supervisor_custom_permissions_with_rbac_role_keeps_role_access(): void
+    {
+        $job = EmployeeJob::query()->create([
+            'name' => 'مشرف أكاديمي',
+            'code' => 'academic_supervisor',
+            'permissions' => ['dashboard', 'academic_supervision_desk', 'tasks', 'calendar'],
+            'is_active' => true,
+        ]);
+
+        $user = $this->makeUser([
+            'name' => 'Supervisor RBAC',
+            'email' => 'sup-rbac@hesetak.test',
+            'employee_job_id' => $job->id,
+            'employee_permissions_custom' => true,
+            'employee_permissions' => ['dashboard', 'academic_supervision_desk', 'tasks', 'calendar'],
+        ]);
+        $this->attachRole($user, ['admin.access', 'view.dashboard', 'manage.users', 'manage.academic-subjects']);
+
+        $this->assertTrue($user->userHasAdminAccessCapability());
+        $this->assertTrue($user->hasPermission('manage.users'));
+        $this->assertTrue($user->hasPermission('manage.academic-subjects'));
+        $this->assertFalse($user->hasPermission('manage.invoices'));
+    }
+
     public function test_rbac_non_sales_accountant_enters_admin_with_invoices_only(): void
     {
         $job = EmployeeJob::query()->create([

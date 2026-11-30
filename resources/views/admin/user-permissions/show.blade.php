@@ -98,6 +98,37 @@
         </div>
     @endif
 
+    @if($user->isEmployee())
+        <div class="bg-surface rounded-xl shadow-soft border border-line p-6">
+            <h3 class="text-lg font-semibold text-ink">صلاحيات الوظيفة (employee job)</h3>
+            <p class="text-sm text-muted mt-1">
+                للموظفين غير قسم المبيعات مع أدوار RBAC، صلاحيات الدور تتقدَّم على قائمة الوظيفة/التخصيص عند الدخول إلى لوحة الأدمن.
+            </p>
+            @if($user->employeeJob)
+                <p class="text-sm text-ink mt-3">
+                    <strong>الوظيفة:</strong> {{ $user->employeeJob->name }}
+                    <code class="text-xs bg-canvas px-1.5 py-0.5 rounded ml-1">{{ $user->employeeJob->code }}</code>
+                    @if($user->usesCustomEmployeePermissions())
+                        <span class="text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-900 ml-2">تخصيص صلاحيات مفعّل</span>
+                    @endif
+                </p>
+            @endif
+            @if(!empty($jobPermissionKeys))
+                <div class="flex flex-wrap gap-2 mt-3">
+                    @foreach($jobPermissionKeys as $key)
+                        <span class="text-xs px-2 py-1 rounded-full border border-line bg-canvas text-ink">{{ $key }}</span>
+                    @endforeach
+                </div>
+            @else
+                <p class="text-sm text-ink-soft mt-3">لا مفاتيح قائمة موظف محددة على هذا الحساب.</p>
+            @endif
+            @if(!empty($jobRbacImplied))
+                <p class="text-xs text-muted mt-3 mb-1">RBAC المستنتج من قائمة الوظيفة (للمبيعات/التخصيص فقط):</p>
+                <p class="text-xs font-mono text-ink-soft break-all">{{ implode(', ', $jobRbacImplied) }}</p>
+            @endif
+        </div>
+    @endif
+
     <!-- إدارة الأدوار -->
     <div class="bg-surface rounded-xl shadow-soft border border-line">
         <div class="p-6 border-b border-line">

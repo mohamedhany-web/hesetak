@@ -192,4 +192,10 @@ return [
     'phone_aria' => 'Phone number',
     'referral_invite_title' => 'You are registering via an invite link',
     'referral_invite_body' => 'Your account will be linked to referral code :code after registration (if the program is enabled).',
+    'welcome_student_title' => 'Welcome to Hesetak',
+    'welcome_student_message' => 'Your account is ready. Book a session or explore curricula and courses from your dashboard. Session times use the timezone you set.',
+    'welcome_student_action' => 'Student dashboard',
+    'welcome_tutor_title' => 'Welcome to Hesetak',
+    'welcome_tutor_message' => 'Your teacher account was created. Complete your profile and documents so our team can review and activate you.',
+    'welcome_tutor_action' => 'Continue application',
 ];

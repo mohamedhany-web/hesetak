@@ -141,6 +141,15 @@ class TutorApplyController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        try {
+            app(\App\Services\RegistrationWelcomeNotifier::class)->notifyTutorApplicant($user);
+        } catch (\Throwable $e) {
+            Log::warning('Tutor welcome notification failed', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return redirect()
             ->route('public.tutor.apply.profile')
             ->with('success', app()->getLocale() === 'ar'

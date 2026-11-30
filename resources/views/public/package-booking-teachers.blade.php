@@ -10,6 +10,7 @@
   $selectedSubjectIds = collect($selectedSubjectIds ?? [])->map(fn ($id) => (int) $id)->filter()->values()->all();
   $subjects = $subjects ?? collect();
   $subjectCap = $maxSubjects ?: max(1, $subjects->count());
+  $isUrgent = ! empty($isUrgent);
 @endphp
 
 @section('content')
@@ -68,6 +69,9 @@
     <aside class="mc-card" style="padding:1rem">
       <h2 class="mc-title" style="font-size:1rem">{{ $isRtl ? 'المنهج / المرحلة / المادة' : 'Curriculum / stage / subject' }}</h2>
       <form method="get" id="pkg-booking-filters" style="display:grid;gap:.75rem;margin-top:.75rem">
+        @if($isUrgent)
+          <input type="hidden" name="urgent" value="1">
+        @endif
         <label class="mc-field">{{ $isRtl ? 'نوع المنهج' : 'Curriculum' }}
           <select name="curriculum" class="mc-input" onchange="this.form.submit()">
             <option value="">{{ $isRtl ? 'الكل' : 'All' }}</option>
@@ -87,25 +91,28 @@
 
         @if($isMixed)
           <div class="mc-field">
-            <span class="pbt-pick__title">
-              {{ $isRtl ? 'اختر المواد' : 'Choose subjects' }}
-              <small data-pbt-count>{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
-            </span>
-            <div class="pbt-pick">
-              @foreach($subjects as $subject)
-                <label class="pbt-pick__item">
-                  <input
-                    type="checkbox"
-                    name="subjects[]"
-                    value="{{ $subject->id }}"
-                    @checked(in_array((int) $subject->id, $selectedSubjectIds, true))
-                    data-subject-cap="{{ (int) $subjectCap }}"
-                    onchange="window.__hesetakCapSubjects && window.__hesetakCapSubjects(this)"
-                  >
-                  <span>{{ $subject->name }}</span>
-                </label>
-              @endforeach
-            </div>
+            <details class="pbt-subject-drop" open>
+              <summary class="pbt-subject-drop__summary">
+                <span>{{ __('public.package_booking_subjects_in_package') }}</span>
+                <small data-pbt-count>{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+              </summary>
+              <div class="pbt-pick">
+                @foreach($subjects as $subject)
+                  <label class="pbt-pick__item">
+                    <input
+                      type="checkbox"
+                      name="subjects[]"
+                      value="{{ $subject->id }}"
+                      @checked(in_array((int) $subject->id, $selectedSubjectIds, true))
+                      data-subject-cap="{{ (int) $subjectCap }}"
+                      onchange="window.__hesetakCapSubjects && window.__hesetakCapSubjects(this)"
+                    >
+                    <span>{{ $subject->name }}</span>
+                  </label>
+                @endforeach
+              </div>
+            </details>
             <button type="submit" class="mc-btn mc-btn--sm mc-btn--secondary" style="margin-top:.5rem">{{ $isRtl ? 'تحديث المعلمين' : 'Refresh teachers' }}</button>
           </div>
           <input type="hidden" name="sessions" value="{{ (int) $sessions }}">
@@ -123,17 +130,21 @@
               </select>
             @endif
           </label>
-          <div class="mc-field">
-            <label>{{ $isRtl ? 'حصص / أسبوع' : 'Lessons / week' }}</label>
-            <div class="mc-filters">
-              @foreach($weeklyOptions as $opt)
-                <label class="mc-chip"><input type="radio" name="weekly" value="{{ $opt }}" @checked((int)$weekly === (int)$opt) onchange="window.__pbtRefresh(this.form)"> {{ $opt }}</label>
-              @endforeach
+          @if($isUrgent)
+            <p class="mc-lead" style="margin:0;font-size:.92rem">{{ $isRtl ? 'حصة مستعجلة (اليوم)' : 'Urgent lesson (today)' }}</p>
+          @else
+            <div class="mc-field">
+              <label>{{ $isRtl ? 'حصص / أسبوع' : 'Lessons / week' }}</label>
+              <div class="mc-filters">
+                @foreach($weeklyOptions as $opt)
+                  <label class="mc-chip"><input type="radio" name="weekly" value="{{ $opt }}" @checked((int)$weekly === (int)$opt) onchange="window.__pbtRefresh(this.form)"> {{ $opt }}</label>
+                @endforeach
+              </div>
             </div>
-          </div>
-          <label class="mc-field">{{ $isRtl ? 'عدد الأسابيع' : 'Weeks' }}
-            <input type="number" min="1" max="16" name="weeks" value="{{ (int)$weeks }}" class="mc-input" onchange="window.__pbtRefresh(this.form)" oninput="window.__pbtRefresh(this.form, 450)">
-          </label>
+            <label class="mc-field">{{ $isRtl ? 'عدد الأسابيع' : 'Weeks' }}
+              <input type="number" min="1" max="16" name="weeks" value="{{ (int)$weeks }}" class="mc-input" onchange="window.__pbtRefresh(this.form)" oninput="window.__pbtRefresh(this.form, 450)">
+            </label>
+          @endif
         @endif
       </form>
       <div id="pbt-summary" style="margin-top:1rem;padding-top:1rem;border-top:1px solid color-mix(in srgb, var(--mc-ink,#0b1b33) 12%, transparent)">
@@ -143,8 +154,14 @@
       </div>
     </aside>
     <div style="display:flex;flex-wrap:wrap;gap:.5rem">
-      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--primary">{{ $isRtl ? 'استكمال الشراء' : 'Continue checkout' }} ({{ (int) ($cartCount ?? 0) }})</a>
-      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--outline">{{ $isRtl ? 'السلة' : 'Cart' }}</a>
+      @if($isMixed && count($selectedSubjectIds))
+        <a href="{{ route('public.package-booking.mixed-schedule', array_filter(['servicePackage' => $package->id, 'year' => $yearId, 'curriculum' => $curriculum !== '' ? $curriculum : null, 'subjects' => $selectedSubjectIds])) }}" class="mc-btn mc-btn--md mc-btn--primary">
+          {{ $isRtl ? 'متابعة لتحديد المواعيد' : 'Continue to scheduling' }}
+        </a>
+      @elseif($isMixed)
+        <span class="mc-btn mc-btn--md mc-btn--primary" style="opacity:.55;pointer-events:none" aria-disabled="true">{{ $isRtl ? 'اختر المواد أولاً' : 'Select subjects first' }}</span>
+      @endif
+      <a href="{{ route('public.package-cart.index') }}" class="mc-btn mc-btn--md mc-btn--outline">{{ $isRtl ? 'السلة' : 'Cart' }} ({{ (int) ($cartCount ?? 0) }})</a>
     </div>
     </div>
 
@@ -181,8 +198,8 @@
                           @endforeach
                         </div>
                       @endif
-                      <a class="mc-btn mc-btn--md mc-btn--primary" style="margin-top:auto" href="{{ route('public.package-booking.slots', array_filter(['servicePackage' => $package->id, 'instructor' => $u, 'curriculum' => $curriculum, 'year' => $yearId, 'subject' => $subject->id, 'sessions' => $sessions])) }}">
-                        {{ $isRtl ? 'مواعيد هذه المادة' : 'Slots for this subject' }}
+                      <a class="mc-btn mc-btn--md mc-btn--primary" style="margin-top:auto" href="{{ route('public.package-booking.mixed-schedule', array_filter(['servicePackage' => $package->id, 'curriculum' => $curriculum, 'year' => $yearId, 'subjects' => $selectedSubjectIds, 'instructors' => [(int) $subject->id => (int) $u->id]])) }}">
+                        {{ $isRtl ? 'اختيار المعلم ثم المواعيد' : 'Pick teacher & schedule' }}
                       </a>
                     </article>
                   @endif
@@ -216,7 +233,7 @@
                     @endforeach
                   </div>
                 @endif
-                <a class="mc-btn mc-btn--md mc-btn--primary" style="margin-top:auto" href="{{ route('public.package-booking.slots', array_filter(['servicePackage' => $package->id, 'instructor' => $u, 'curriculum' => $curriculum, 'year' => $yearId, 'subject' => $subjectId, 'weekly' => $weekly, 'weeks' => $weeks, 'sessions' => $sessions])) }}">
+                <a class="mc-btn mc-btn--md mc-btn--primary" style="margin-top:auto" href="{{ route('public.package-booking.slots', array_filter(['servicePackage' => $package->id, 'instructor' => $u, 'curriculum' => $curriculum, 'year' => $yearId, 'subject' => $subjectId, 'weekly' => $weekly, 'weeks' => $weeks, 'sessions' => $sessions, 'urgent' => $isUrgent ? 1 : null])) }}">
                   {{ $isRtl ? 'استكشاف المواعيد' : 'Explore slots' }}
                 </a>
               </article>
@@ -243,9 +260,16 @@
     border-radius: 50%; background: var(--mc-navy, #0b1b33); color: #fff; font-size: .75rem; font-weight: 800;
   }
   .pbt-subjects__item a:hover { border-color: var(--mc-primary-70, #1e4e8c); }
-  .pbt-pick__title { display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
-  .pbt-pick__title small { font-weight: 700; padding: .1rem .55rem; border-radius: 999px; background: rgba(30,78,140,.1); }
-  .pbt-pick { display: grid; gap: .4rem; margin-top: .5rem; max-height: 260px; overflow: auto; padding-inline-end: .15rem; }
+  .pbt-subject-drop { border: 1px solid var(--mc-line, #dfe5ee); border-radius: .85rem; background: #fff; }
+  .pbt-subject-drop__summary {
+    display: flex; align-items: center; gap: .5rem; min-height: 2.65rem; padding: .45rem .75rem; cursor: pointer; list-style: none; font-weight: 800;
+  }
+  .pbt-subject-drop__summary::-webkit-details-marker { display: none; }
+  .pbt-subject-drop__summary span { flex: 1; min-width: 0; }
+  .pbt-subject-drop__summary small { font-weight: 700; padding: .1rem .55rem; border-radius: 999px; background: rgba(30,78,140,.1); }
+  .pbt-subject-drop__summary i { font-size: .68rem; opacity: .75; transition: transform .2s ease; }
+  .pbt-subject-drop[open] .pbt-subject-drop__summary i { transform: rotate(180deg); }
+  .pbt-pick { display: grid; gap: .4rem; margin: 0; max-height: 260px; overflow: auto; padding: .45rem .55rem .65rem; border-top: 1px solid var(--mc-line, #dfe5ee); }
   .pbt-pick__item {
     display: flex; align-items: center; gap: .55rem; padding: .5rem .7rem; cursor: pointer;
     border: 1px solid var(--mc-line, #dfe5ee); border-radius: .75rem; background: #fff; font-size: .9rem; font-weight: 600;

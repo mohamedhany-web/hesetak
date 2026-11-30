@@ -909,9 +909,12 @@ class User extends Authenticatable
         }
 
         // قسم المبيعات/CRM: لوحة الموظف فقط — لا دخول أدمن تلقائي
-        if ($this->is_employee && (
-            $this->usesCustomEmployeePermissions() || $this->isSalesDepartmentEmployee()
-        )) {
+        if ($this->is_employee && $this->isSalesDepartmentEmployee()) {
+            return false;
+        }
+
+        // تخصيص صلاحيات بدون دور RBAC: لا يفتح الأدمن حتى لو كان الموظف غير مبيعات
+        if ($this->is_employee && $this->usesCustomEmployeePermissions() && ! $this->roles()->exists()) {
             return false;
         }
 
@@ -939,6 +942,11 @@ class User extends Authenticatable
         }
 
         if ($this->usesCustomEmployeePermissions()) {
+            // موظف غير مبيعات + أدوار RBAC: صلاحيات الدور هي مصدر الحقيقة (لا يُحصر بقائمة الوظيفة المخصصة).
+            if ($this->roles()->exists() && ! $this->isSalesDepartmentEmployee()) {
+                return null;
+            }
+
             return \App\Support\EmployeePermissionCatalog::rbacPermissionsImpliedBy(
                 $this->effectiveEmployeePermissions()
             );

@@ -3,6 +3,7 @@
 @php
   $isRtl = app()->getLocale() === 'ar';
   $canPropose = auth()->check() && auth()->user()->isStudent();
+  $isUrgent = ! empty($isUrgent);
 @endphp
 
 @push('head')
@@ -60,6 +61,7 @@
         <input type="hidden" name="weekly_sessions" value="{{ (int) $weekly }}">
         <input type="hidden" name="weeks" value="{{ (int) $weeks }}">
         <input type="hidden" name="sessions" value="{{ (int) $sessions }}">
+        @if($isUrgent)<input type="hidden" name="urgent" value="1">@endif
 
         {{-- 1) مواعيد المعلم المتاحة --}}
         <div style="display:grid;gap:.7rem">

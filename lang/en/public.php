@@ -272,6 +272,7 @@ return [
     'pricing_filter_all_stages' => 'All stages',
     'pricing_filter_all_tracks' => 'All curricula',
     'pricing_filter_all_subjects' => 'All subjects',
+    'package_booking_subjects_in_package' => 'Subjects in this package',
     'pricing_filter_search' => 'Search packages',
     'pricing_filter_search_placeholder' => 'Package name or lesson count',
     'pricing_filter_reset' => 'Clear filters',

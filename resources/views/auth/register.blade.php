@@ -268,7 +268,7 @@
     <div class="lasles-auth-field">
       <label for="timezone">{{ __('auth.timezone') }}</label>
       @php
-        $tzOptions = \App\Support\AppTimezone::commonZones();
+        $tzOptions = \App\Support\AppTimezone::commonZones(app()->getLocale());
         $tzValue = old('timezone', session('pending_timezone', ''));
       @endphp
       <select id="timezone" name="timezone" data-timezone-select class="lasles-auth-input">

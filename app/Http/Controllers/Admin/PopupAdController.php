@@ -7,6 +7,7 @@ use App\Models\PopupAd;
 use App\Services\PublicMediaStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class PopupAdController extends Controller
 {
@@ -35,7 +36,7 @@ class PopupAdController extends Controller
             'starts_at' => 'required|date',
             'duration_days' => 'required|integer|min:1|max:365',
             'max_views_per_visitor' => 'required|integer|min:1|max:100',
-            'is_active' => 'boolean',
+            'is_active' => 'sometimes|boolean',
         ]);
 
         $pageKeys = array_values(array_unique($validated['page_keys']));
@@ -46,21 +47,25 @@ class PopupAdController extends Controller
             ? PublicMediaStorage::store($request->file('image'), 'popup_ads')
             : null;
 
-        PopupAd::create([
+        $payload = [
             'title' => $validated['title'],
             'body' => $validated['body'],
             'image' => $imagePath,
             'link_url' => $validated['link_url'] ?? null,
             'cta_text' => $validated['cta_text'] ?? null,
             'page_key' => $pageKeys[0],
-            'page_keys' => $pageKeys,
             'delay_seconds' => (int) ($validated['delay_seconds'] ?? 30),
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'max_views_per_visitor' => (int) $validated['max_views_per_visitor'],
             'is_active' => $request->boolean('is_active', true),
             'order' => PopupAd::max('order') + 1,
-        ]);
+        ];
+        if (Schema::hasColumn('popup_ads', 'page_keys')) {
+            $payload['page_keys'] = $pageKeys;
+        }
+
+        PopupAd::create($payload);
 
         return redirect()->route('admin.popup-ads.index')
             ->with('success', 'تم إنشاء الإعلان بنجاح');
@@ -85,7 +90,7 @@ class PopupAdController extends Controller
             'starts_at' => 'required|date',
             'duration_days' => 'required|integer|min:1|max:365',
             'max_views_per_visitor' => 'required|integer|min:1|max:100',
-            'is_active' => 'boolean',
+            'is_active' => 'sometimes|boolean',
         ]);
 
         $pageKeys = array_values(array_unique($validated['page_keys']));
@@ -98,13 +103,15 @@ class PopupAdController extends Controller
             'link_url' => $validated['link_url'] ?? null,
             'cta_text' => $validated['cta_text'] ?? null,
             'page_key' => $pageKeys[0],
-            'page_keys' => $pageKeys,
             'delay_seconds' => (int) ($validated['delay_seconds'] ?? 30),
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'max_views_per_visitor' => (int) $validated['max_views_per_visitor'],
             'is_active' => $request->boolean('is_active', true),
         ];
+        if (Schema::hasColumn('popup_ads', 'page_keys')) {
+            $data['page_keys'] = $pageKeys;
+        }
 
         if ($request->hasFile('image')) {
             $data['image'] = PublicMediaStorage::store(

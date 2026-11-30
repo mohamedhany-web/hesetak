@@ -324,8 +324,8 @@ class AuthController extends Controller
             'phone' => 'nullable|string|max:20',
             'email' => 'required|email|unique:users,email',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'timezone' => ['nullable', 'string', 'max:64'],
-            'timezone_auto' => ['nullable', 'string', 'max:64'],
+            'timezone' => \App\Support\AppTimezone::inputRules(),
+            'timezone_auto' => \App\Support\AppTimezone::inputRules(),
             'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
             'parent_country_code' => 'required|string|max:12',
             'parent_country_iso' => 'nullable|string|size:2',
@@ -476,7 +476,19 @@ class AuthController extends Controller
         }
 
         $user = User::create($userPayload);
+        if ($timezone) {
+            \App\Support\AppTimezone::persistForUser($user, $timezone);
+        }
         session()->forget('pending_timezone');
+
+        try {
+            app(\App\Services\RegistrationWelcomeNotifier::class)->notifyStudent($user);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Welcome notification failed at register', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         $referralCode = $request->input('referral_code');
         if ($referralCode === null || $referralCode === '') {

@@ -44,13 +44,26 @@ class PackageCart
             throw new \InvalidArgumentException('الباقة غير متاحة.');
         }
 
+        if ($package->isMixedPackage()) {
+            throw new \InvalidArgumentException(
+                app()->getLocale() === 'ar'
+                    ? 'للباقة المتنوعة استخدم صفحة تحديد المواعيد لجميع المواد ثم أضفها مرة واحدة للسلة.'
+                    : 'For mixed packages, use the multi-subject schedule page and add once to cart.'
+            );
+        }
+
+        $isUrgent = ! empty($item['urgent']);
         $sessions = max(1, (int) ($item['sessions'] ?? $package->units_count ?: 1));
+        if ($isUrgent) {
+            $sessions = 1;
+        }
         $quote = app(PricingStorefrontCatalog::class)->quoteForSelection(
             $package,
             $sessions,
             isset($item['year_id']) ? (int) $item['year_id'] ?: null : null,
             isset($item['subject_id']) ? (int) $item['subject_id'] ?: null : null,
             isset($item['curriculum_type']) ? trim((string) $item['curriculum_type']) ?: null : null,
+            $isUrgent,
         );
         $unit = $quote['unit'];
         $total = $quote['total'];
@@ -71,6 +84,83 @@ class PackageCart
         ];
 
         $items = self::items();
+        $items[] = $entry;
+        Session::put(self::SESSION_KEY, $items);
+    }
+
+    /**
+     * باقة متنوعة: سطر واحد في السلة بسعر الباقة الكامل ومواعيد كل مادة.
+     *
+     * @param  array{
+     *   package_id:int,
+     *   year_id?:?int,
+     *   curriculum_type?:?string,
+     *   sessions?:?int,
+     *   subject_lines:list<array{subject_id:int,instructor_id:int,schedule_notes?:?string}>,
+     *   label?:string
+     * }  $item
+     */
+    public static function addMixedBundle(array $item): void
+    {
+        $packageId = (int) ($item['package_id'] ?? 0);
+        $package = ServicePackage::query()->find($packageId);
+        if (! $package || ! $package->is_active || ! $package->isMixedPackage()) {
+            throw new \InvalidArgumentException('باقة متنوعة غير متاحة.');
+        }
+
+        $lines = array_values(array_filter($item['subject_lines'] ?? [], static function ($row) {
+            return is_array($row)
+                && (int) ($row['subject_id'] ?? 0) > 0
+                && (int) ($row['instructor_id'] ?? 0) > 0;
+        }));
+        if ($lines === []) {
+            throw new \InvalidArgumentException('اختر معلماً ومواعيد لكل مادة.');
+        }
+
+        $sessions = max(1, (int) ($item['sessions'] ?? $package->units_count ?: 1));
+        $quote = app(PricingStorefrontCatalog::class)->quoteForSelection(
+            $package,
+            $sessions,
+            isset($item['year_id']) ? (int) $item['year_id'] ?: null : null,
+            null,
+            isset($item['curriculum_type']) ? trim((string) $item['curriculum_type']) ?: null : null,
+        );
+
+        $notes = collect($lines)
+            ->map(function (array $row) {
+                $sid = (int) $row['subject_id'];
+                $note = trim((string) ($row['schedule_notes'] ?? ''));
+                if ($note === '') {
+                    return null;
+                }
+
+                return '#'.$sid.': '.$note;
+            })
+            ->filter()
+            ->implode("\n");
+
+        $entry = [
+            'key' => uniqid('pkg_mixed_', true),
+            'package_id' => $packageId,
+            'year_id' => isset($item['year_id']) ? (int) $item['year_id'] ?: null : null,
+            'subject_id' => (int) $lines[0]['subject_id'],
+            'curriculum_type' => isset($item['curriculum_type']) ? trim((string) $item['curriculum_type']) ?: null : null,
+            'mixed_bundle' => true,
+            'mixed_subjects' => collect($lines)->map(fn (array $row) => [
+                'subject_id' => (int) $row['subject_id'],
+                'instructor_id' => (int) $row['instructor_id'],
+                'schedule_notes' => trim((string) ($row['schedule_notes'] ?? '')) ?: null,
+            ])->all(),
+            'instructor_id' => null,
+            'weekly_sessions' => null,
+            'sessions' => $sessions,
+            'schedule_notes' => $notes !== '' ? $notes : null,
+            'label' => (string) ($item['label'] ?? $package->name),
+            'unit_price' => round((float) $quote['unit'], 2),
+            'total' => (float) $quote['total'],
+        ];
+
+        $items = array_values(array_filter(self::items(), fn ($row) => (int) ($row['package_id'] ?? 0) !== $packageId));
         $items[] = $entry;
         Session::put(self::SESSION_KEY, $items);
     }

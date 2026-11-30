@@ -1,6 +1,6 @@
 @extends('layouts.student-timeline')
 
-@section('title', $notification->title)
+@section('title', $notification->localizedTitle())
 
 @section('content')
 @php
@@ -18,7 +18,8 @@
     $expiresWhen = $notification->expires_at
         ? $notification->expires_at->timezone(config('app.timezone'))->translatedFormat($isRtl ? 'd M Y · g:i A' : 'M j, Y · g:i A')
         : null;
-    $hasAction = $notification->action_url && $notification->action_text;
+    $actionLabel = $notification->localizedActionText() ?: $notification->action_text;
+    $hasAction = $notification->action_url && $actionLabel;
     $otherNotifications = $otherNotifications ?? collect();
 @endphp
 
@@ -44,7 +45,7 @@
     <div class="st-ndet-hero__glow" aria-hidden="true"></div>
     <div class="st-ndet-hero__row">
         <div class="st-ndet-hero__copy">
-            <h1>{{ $notification->title }}</h1>
+            <h1>{{ $notification->localizedTitle() }}</h1>
             <p class="st-ndet-hero__meta">
                 {{ __('student_timeline.notif_from', ['name' => $senderName]) }}
                 @if($when)
@@ -66,7 +67,7 @@
         <div class="st-ndet-hero__actions">
             @if($hasAction)
                 <a href="{{ route('notifications.go', $notification) }}" class="st-pill st-pill--solid st-ndet-cta">
-                    {{ $notification->action_text }}
+                    {{ $actionLabel }}
                     <i class="fas fa-arrow-{{ $isRtl ? 'left' : 'right' }}" aria-hidden="true"></i>
                 </a>
             @endif
@@ -82,13 +83,13 @@
     <div class="st-ndet-main">
         <article class="st-panel st-ndet-panel">
             <h2 class="st-ndet-label">{{ __('student_timeline.notif_message') }}</h2>
-            <div class="st-ndet-prose st-text-auto">{{ $notification->message }}</div>
+            <div class="st-ndet-prose st-text-auto">{{ $notification->localizedMessage() }}</div>
 
             @if($hasAction)
                 <a href="{{ route('notifications.go', $notification) }}" class="st-ndet-action-link">
                     <span>
                         <strong>{{ __('student_timeline.notif_action_needed') }}</strong>
-                        <em>{{ $notification->action_text }}</em>
+                        <em>{{ $actionLabel }}</em>
                     </span>
                     <i class="fas fa-external-link-alt" aria-hidden="true"></i>
                 </a>
