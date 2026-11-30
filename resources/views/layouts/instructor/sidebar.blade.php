@@ -13,6 +13,7 @@
     $showCourses = instructor_ui('show_courses', false);
     // أدوات الكورس تظهر فقط عند وجود كورس مُسند فعلياً (بعد تفعيل/إسناد الكورس للمعلم)
     $hasTeachingCourses = $myCoursesCount > 0 && $showCourses;
+    $canManageAssignments = $user && method_exists($user, 'canManageCourseAssignments') && $user->canManageCourseAssignments();
     $canAccessCurriculumLibrary = instructor_ui('show_libraries', true) && $user->isAcademyWorkingInstructor();
     $totalStudents = (! $hasTeachingCourses || $teachingCourseIds->isEmpty())
         ? 0
@@ -166,7 +167,7 @@
             <span class="su-link__txt">{{ __('instructor.lectures') }}</span>
         </a>
         @endif
-        @if($hasTeachingCourses && ($isInstructor || $user->hasPermission('instructor.manage.assignments')))
+        @if($canManageAssignments && ($isInstructor || $user->hasPermission('instructor.manage.assignments')))
         <a href="{{ route('instructor.assignments.index') }}" @click="{{ $closeSidebar }}" class="su-link {{ request()->routeIs('instructor.assignments.*') ? 'is-active' : '' }}">
             <span class="su-link__ico"><i class="fas fa-tasks"></i></span>
             <span class="su-link__txt">{{ __('instructor.assignments') }}</span>

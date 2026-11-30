@@ -539,20 +539,8 @@ class StudentEntitlementService
             ])
             ->count();
 
-        // One-to-one sessions scheduled against this entitlement also reserve a unit
-        $otoReserved = 0;
-        if (class_exists(\App\Models\OneToOneSession::class)
-            && \Illuminate\Support\Facades\Schema::hasColumn('one_to_one_sessions', 'student_service_entitlement_id')) {
-            $otoReserved = \App\Models\OneToOneSession::query()
-                ->where('student_service_entitlement_id', $entitlement->id)
-                ->whereIn('status', [
-                    \App\Models\OneToOneSession::STATUS_PENDING,
-                    \App\Models\OneToOneSession::STATUS_SCHEDULED,
-                ])
-                ->count();
-        }
-
-        return max(0, $entitlement->unitsLeft() - $reserved - $otoReserved);
+        // حصص 1:1 تُخصم عند الحجز (units_used) — لا نطرح حجزاً مزدوجاً هنا.
+        return max(0, $entitlement->unitsLeft() - $reserved);
     }
 
     public static function unitsLeft(
@@ -631,6 +619,43 @@ class StudentEntitlementService
                 $sub->sessions_used = min((int) $sub->sessions_total, (int) $locked->units_used);
                 if ($sub->sessions_used >= (int) $sub->sessions_total || $locked->status === StudentServiceEntitlement::STATUS_EXPIRED) {
                     $sub->status = StudentTutoringSubscription::STATUS_EXPIRED;
+                }
+                $sub->save();
+            }
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
+     * إرجاع وحدة (أو أكثر) للرصيد عند إلغاء حصة مُجدولة كانت مُخصمة عند الحجز.
+     */
+    public static function release(StudentServiceEntitlement $entitlement, int $units = 1): StudentServiceEntitlement
+    {
+        if ($units <= 0) {
+            return $entitlement;
+        }
+
+        return DB::transaction(function () use ($entitlement, $units) {
+            $locked = StudentServiceEntitlement::query()->lockForUpdate()->findOrFail($entitlement->id);
+            $locked->units_used = max(0, (int) $locked->units_used - $units);
+
+            if ($locked->units_used < (int) $locked->units_total
+                && $locked->status === StudentServiceEntitlement::STATUS_EXPIRED) {
+                $locked->status = StudentServiceEntitlement::STATUS_ACTIVE;
+            }
+            if ($locked->units_used < (int) $locked->units_total
+                && $locked->status === StudentServiceEntitlement::STATUS_CANCELLED) {
+                $locked->status = StudentServiceEntitlement::STATUS_ACTIVE;
+            }
+
+            $locked->save();
+
+            foreach (StudentTutoringSubscription::query()->where('student_service_entitlement_id', $locked->id)->get() as $sub) {
+                $sub->sessions_used = min((int) $sub->sessions_total, (int) $locked->units_used);
+                if ($sub->sessions_used < (int) $sub->sessions_total
+                    && $locked->status === StudentServiceEntitlement::STATUS_ACTIVE) {
+                    $sub->status = StudentTutoringSubscription::STATUS_ACTIVE;
                 }
                 $sub->save();
             }

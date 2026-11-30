@@ -74,6 +74,8 @@ class GiftPackageController extends Controller
             'selectedPackage' => $selectedPackage,
             'quote' => $quote,
             'fawaterakEnabled' => PaymentGatewaySettings::isFawaterakEnabled(),
+            'neoleapEnabled' => \App\Services\NeoLeapSettings::isReady(),
+            'onlineGatewayEnabled' => PaymentGatewaySettings::hasAnyOnlineGatewayEnabled(),
             'giftReturnUrl' => $request->fullUrl(),
         ]);
     }
@@ -142,6 +144,7 @@ class GiftPackageController extends Controller
             'recipient_name' => ['nullable', 'string', 'max:255'],
             'recipient_phone' => ['nullable', 'string', 'max:64'],
             'message' => ['nullable', 'string', 'max:1000'],
+            'preferred_gateway' => ['nullable', 'string', 'in:fawaterak,neoleap'],
         ]);
 
         $package = ServicePackage::query()->storefront()->findOrFail($data['service_package_id']);
@@ -150,7 +153,7 @@ class GiftPackageController extends Controller
             return back()->withInput()->with('error', 'لا يمكن إهداء الباقة لنفس بريد حسابك.');
         }
 
-        if (! PaymentGatewaySettings::isFawaterakEnabled()) {
+        if (! PaymentGatewaySettings::hasAnyOnlineGatewayEnabled()) {
             return back()->withInput()->with('error', 'بوابة الدفع غير مفعّلة حالياً. تواصل مع الدعم.');
         }
 

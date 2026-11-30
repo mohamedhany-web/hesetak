@@ -206,6 +206,15 @@
                 </div>
             </a>
             @endif
+            @if(Route::has('student.suggested-packages.index'))
+            <a href="{{ route('student.suggested-packages.index') }}" class="hs-hub__card">
+                <span class="hs-hub__icon hs-hub__icon--credits"><i class="fas fa-box-open"></i></span>
+                <div>
+                    <p class="text-sm font-black text-[#152A4A]">{{ __('student_timeline.suggested_packages') }}</p>
+                    <p class="text-[11px] font-bold text-[#6B7A99] mt-0.5">{{ __('student_timeline.suggested_packages_hint') }}</p>
+                </div>
+            </a>
+            @endif
             @if(Route::has('public.instructors.index'))
             <a href="{{ route('public.instructors.index') }}" class="hs-hub__card">
                 <span class="hs-hub__icon hs-hub__icon--teachers"><i class="fas fa-user-graduate"></i></span>

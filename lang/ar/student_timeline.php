@@ -291,6 +291,8 @@ return [
     'no_credits_hint' => 'اشترِ باقة للبدء وستظهر هنا.',
     'suggested_packages' => 'باقات مقترحة',
     'suggested_packages_hint' => 'اشحن بسرعة ثم ارجع لحجز حصتك',
+    'no_packages_title' => 'لا باقات مقترحة الآن',
+    'no_packages_hint' => 'تصفّح كامل الباقات أو ارجع لرصيدك الحالي.',
     'session_unit' => 'حصة',
     'valid_for' => 'صلاحية',
     'recharge_package' => 'اشحن باقة',

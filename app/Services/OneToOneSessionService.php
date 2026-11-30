@@ -334,6 +334,11 @@ class OneToOneSessionService
                 $created->push($session->fresh(['instructor', 'classroomMeeting']));
             }
 
+            $bookedCount = $created->filter(fn (OneToOneSession $s) => ! $s->isComplimentary())->count();
+            if ($entitlement && $bookedCount > 0) {
+                StudentEntitlementService::consume($entitlement, $bookedCount);
+            }
+
             if ($created->count() > 1) {
                 $firstAt = $created->first()?->scheduled_at?->format('Y-m-d H:i') ?? '';
                 $lastAt = $created->last()?->scheduled_at?->format('Y-m-d H:i') ?? '';
@@ -799,7 +804,7 @@ class OneToOneSessionService
                 $query->whereKey($session->id);
             }
 
-            $rows = $query->with(['classroomMeeting', 'student'])->lockForUpdate()->get();
+            $rows = $query->with(['classroomMeeting', 'student', 'entitlement'])->lockForUpdate()->get();
             if ($rows->isEmpty()) {
                 return 0;
             }
@@ -815,6 +820,13 @@ class OneToOneSessionService
                 ]);
                 if ($row->classroomMeeting && ! $row->classroomMeeting->ended_at) {
                     $row->classroomMeeting->update(['ended_at' => now()]);
+                }
+
+                if (! $row->isComplimentary() && $row->student_service_entitlement_id) {
+                    $ent = $row->entitlement;
+                    if ($ent) {
+                        StudentEntitlementService::release($ent, 1);
+                    }
                 }
             }
 
@@ -913,14 +925,17 @@ class OneToOneSessionService
             }
 
             if (! $session->isComplimentary()) {
+                $hadEntitlementAtBook = filled($session->student_service_entitlement_id);
                 $entitlement = $session->entitlement ?: StudentEntitlementService::availableFor(
                     (int) $session->student_id,
                     ServicePackage::SCOPE_PRIVATE_LESSONS
                 );
 
                 if ($entitlement) {
-                    StudentEntitlementService::consume($entitlement, 1);
-                    if (! $session->student_service_entitlement_id) {
+                    if (! $hadEntitlementAtBook) {
+                        StudentEntitlementService::consume($entitlement, 1);
+                        $session->student_service_entitlement_id = $entitlement->id;
+                    } elseif (! $session->entitlement) {
                         $session->student_service_entitlement_id = $entitlement->id;
                     }
                 }

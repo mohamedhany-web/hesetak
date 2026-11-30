@@ -15,6 +15,7 @@
         ['route' => 'consultations.index', 'match' => ['consultations.*'], 'label' => app()->getLocale() === 'ar' ? 'الاستشارات' : 'Consultations', 'fa' => 'fas fa-comments-dollar', 'ui' => 'show_consultations'],
         ['route' => 'student.learn.index', 'match' => ['student.learn.*'], 'label' => __('student_timeline.nav_learn'), 'icon' => 'lessons.svg', 'ui' => 'show_private_lessons'],
         ['route' => 'student.service-entitlements.index', 'match' => ['student.service-entitlements.*'], 'label' => __('student_timeline.nav_progress'), 'icon' => 'credits.svg', 'ui' => 'show_entitlements'],
+        ['route' => 'student.suggested-packages.index', 'match' => ['student.suggested-packages.*'], 'label' => __('student_timeline.suggested_packages'), 'fa' => 'fas fa-box-open', 'ui' => 'show_entitlements'],
         ['route' => 'student.progress.index', 'match' => ['student.progress.*'], 'label' => __('student_timeline.nav_progress_hub'), 'fa' => 'fas fa-chart-line'],
         ['route' => 'my-courses.index', 'match' => ['my-courses.*'], 'label' => __('student.my_courses'), 'fa' => 'fas fa-bookmark', 'ui' => 'show_courses'],
         ['route' => 'student.lectures.index', 'match' => ['student.lectures.*'], 'label' => __('student_timeline.nav_lectures'), 'fa' => 'fas fa-chalkboard', 'ui' => 'show_courses', 'course_tools' => true],

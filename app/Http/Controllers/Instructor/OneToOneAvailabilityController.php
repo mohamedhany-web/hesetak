@@ -75,6 +75,11 @@ class OneToOneAvailabilityController extends Controller
 
         \App\Models\Setting::setValue($lockKey, now()->addMonth()->toDateTimeString());
 
-        return back()->with('success', __('student.one_to_one_availability_saved').' — لن يُقبل تعديل جديد قبل '.now()->addMonth()->toDateString().'.');
+        return back()->with(
+            'success',
+            __('student.one_to_one_availability_saved')
+            .' '.__('instructor.o1a_save_replaces')
+            .' — لن يُقبل تعديل جديد قبل '.now()->addMonth()->toDateString().'.'
+        );
     }
 }

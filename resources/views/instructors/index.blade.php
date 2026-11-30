@@ -101,6 +101,16 @@
         </label>
 
         <label class="mc-dir-bar__field">
+          <span class="mc-dir-bar__label">{{ __('public.instructors_curriculum_label') }}</span>
+          <select class="mc-select" name="curriculum">
+            <option value="">{{ __('public.instructors_curriculum_all') }}</option>
+            @foreach($curriculumTypes as $type)
+              <option value="{{ $type['key'] }}" @selected($curriculum === $type['key'])>{{ $type['label'] }}</option>
+            @endforeach
+          </select>
+        </label>
+
+        <label class="mc-dir-bar__field">
           <span class="mc-dir-bar__label">{{ __('public.instructors_stage_label') }}</span>
           <select class="mc-select" name="stage">
             <option value="">{{ __('public.instructors_stage_all') }}</option>
@@ -119,16 +129,6 @@
               <option value="{{ $skillValue }}" @selected($skill === $skillValue || $skill === ($facet['label'] ?? ''))>
                 {{ $facet['label'] }}@if(!empty($facet['count'])) ({{ $facet['count'] }})@endif
               </option>
-            @endforeach
-          </select>
-        </label>
-
-        <label class="mc-dir-bar__field">
-          <span class="mc-dir-bar__label">{{ __('public.instructors_curriculum_label') }}</span>
-          <select class="mc-select" name="curriculum">
-            <option value="">{{ __('public.instructors_curriculum_all') }}</option>
-            @foreach($curriculumTypes as $type)
-              <option value="{{ $type['key'] }}" @selected($curriculum === $type['key'])>{{ $type['label'] }}</option>
             @endforeach
           </select>
         </label>

@@ -7,6 +7,7 @@ use App\Models\InstructorProfile;
 use App\Models\TutorApplication;
 use App\Models\User;
 use App\Services\HiringFormService;
+use App\Services\TutorApplicationOtpService;
 use App\Services\TutorApplicationStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,9 @@ use Illuminate\View\View;
 
 class TutorApplyController extends Controller
 {
+    public function __construct(
+        protected TutorApplicationOtpService $otpService,
+    ) {}
     /**
      * الخطوة ١: إنشاء حساب معلم (إيميل + كلمة مرور).
      */
@@ -150,11 +154,140 @@ class TutorApplyController extends Controller
             ]);
         }
 
+        $application = TutorApplication::query()->where('user_id', $user->id)->orderByDesc('id')->first();
+        $phoneWarning = null;
+        if ($application) {
+            try {
+                $send = $this->otpService->sendBoth($application);
+                $phoneWarning = $send['phone']['warning'] ?? null;
+            } catch (ValidationException $e) {
+                return redirect()
+                    ->route('public.tutor.apply.verify')
+                    ->withErrors($e->errors());
+            }
+        }
+
         return redirect()
-            ->route('public.tutor.apply.profile')
+            ->route('public.tutor.apply.verify')
             ->with('success', app()->getLocale() === 'ar'
-                ? 'تم إنشاء حسابك بنجاح. أكمل بياناتك الشخصية والمستندات الآن.'
-                : 'Your account was created. Please complete your personal details and documents.');
+                ? 'تم إنشاء حسابك. أدخل رمزَي التحقق من البريد والجوال لمتابعة تقديمك.'
+                : 'Account created. Enter the email and phone verification codes to continue.')
+            ->with('phone_otp_warning', $phoneWarning);
+    }
+
+    public function verify(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isInstructor(), 403);
+
+        $application = $this->applicationForUser($user);
+        if (! $this->otpService->requiresVerification($application)) {
+            return redirect()->route('public.tutor.apply.profile');
+        }
+
+        return view('tutor.apply-verify', [
+            'application' => $application,
+            'emailVerified' => $application->email_otp_verified_at !== null,
+            'phoneVerified' => $application->phone_otp_verified_at !== null,
+        ]);
+    }
+
+    public function submitVerify(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isInstructor(), 403);
+
+        $application = $this->applicationForUser($user);
+        if (! $this->otpService->requiresVerification($application)) {
+            return redirect()->route('public.tutor.apply.profile');
+        }
+
+        $data = $request->validate([
+            'email_otp' => ['nullable', 'string', 'max:10'],
+            'phone_otp' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        try {
+            if (filled($data['email_otp'] ?? null) && $application->email_otp_verified_at === null) {
+                $this->otpService->verifyEmail($application, (string) $data['email_otp']);
+                $application = $application->fresh();
+            }
+            if (filled($data['phone_otp'] ?? null) && $application->phone_otp_verified_at === null) {
+                $this->otpService->verifyPhone($application, (string) $data['phone_otp']);
+                $application = $application->fresh();
+            }
+        } catch (ValidationException $e) {
+            throw $e;
+        }
+
+        if ($this->otpService->isFullyVerified($application)) {
+            return redirect()
+                ->route('public.tutor.apply.profile')
+                ->with('success', app()->getLocale() === 'ar'
+                    ? 'تم التحقق بنجاح. أكمل بياناتك الشخصية والمستندات الآن.'
+                    : 'Verification complete. Complete your profile and documents now.');
+        }
+
+        return back()->with('success', app()->getLocale() === 'ar'
+            ? 'تم التحقق من الرمز. أكمل الرمز الآخر إن لم تكن قد أدخلته.'
+            : 'Code accepted. Enter the other code if you have not yet.');
+    }
+
+    public function resendEmailOtp(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isInstructor(), 403);
+
+        $application = $this->applicationForUser($user);
+        if ($application->email_otp_verified_at !== null) {
+            return back()->with('success', app()->getLocale() === 'ar' ? 'البريد مُتحقق مسبقاً.' : 'Email already verified.');
+        }
+
+        $this->otpService->sendEmailOtp($application);
+
+        return back()->with('success', app()->getLocale() === 'ar'
+            ? 'أُعيد إرسال رمز البريد.'
+            : 'Email code resent.');
+    }
+
+    public function resendPhoneOtp(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isInstructor(), 403);
+
+        $application = $this->applicationForUser($user);
+        if ($application->phone_otp_verified_at !== null) {
+            return back()->with('success', app()->getLocale() === 'ar' ? 'الجوال مُتحقق مسبقاً.' : 'Phone already verified.');
+        }
+
+        $result = $this->otpService->sendPhoneOtp($application);
+        $flash = app()->getLocale() === 'ar' ? 'أُعيد إرسال رمز الجوال عبر واتساب.' : 'Phone code resent via WhatsApp.';
+        if ($result['warning']) {
+            return back()->with('phone_otp_warning', $result['warning'])->with('success', $flash);
+        }
+
+        return back()->with('success', $flash);
+    }
+
+    private function applicationForUser(User $user): TutorApplication
+    {
+        return TutorApplication::query()
+            ->where('user_id', $user->id)
+            ->orderByDesc('id')
+            ->firstOrFail();
+    }
+
+    private function redirectIfOtpPending(TutorApplication $application): ?RedirectResponse
+    {
+        if ($this->otpService->requiresVerification($application)) {
+            return redirect()
+                ->route('public.tutor.apply.verify')
+                ->with('error', app()->getLocale() === 'ar'
+                    ? 'يجب التحقق من البريد والجوال قبل إكمال الملف.'
+                    : 'Verify your email and phone before completing your profile.');
+        }
+
+        return null;
     }
 
     /**
@@ -211,6 +344,10 @@ class TutorApplyController extends Controller
                     : 'Your account is activated. You can use the instructor dashboard now.');
         }
 
+        if ($redirect = $this->redirectIfOtpPending($application)) {
+            return $redirect;
+        }
+
         $form = HiringFormService::publishedForm();
         $yearOptions = \App\Services\TeacherSpecialtyMatcher::yearOptions();
 
@@ -243,6 +380,10 @@ class TutorApplyController extends Controller
             return redirect()
                 ->route('public.tutor.apply.profile')
                 ->with('error', 'تم إرسال طلبك مسبقاً وهو قيد المراجعة أو مفعّل.');
+        }
+
+        if ($redirect = $this->redirectIfOtpPending($application)) {
+            return $redirect;
         }
 
         $form = HiringFormService::publishedForm();

@@ -257,6 +257,10 @@ class AuthController extends Controller
                 'user_name' => $user->name,
                 'ip' => $request->ip(),
             ]);
+
+            if ($interviewRedirect = $this->redirectIfTutorInterviewIntended()) {
+                return $interviewRedirect;
+            }
             
             // إرجاع المستخدم للصفحة التي حاول الوصول إليها أو للـ dashboard
             if ($user->isEmployee() || $user->role === 'employee') {
@@ -539,7 +543,7 @@ class AuthController extends Controller
         }
 
         $intended = session('url.intended');
-        if (is_string($intended) && $intended !== '' && preg_match('#/(service-packages/.+/checkout|gift-package|pricing)(/|\?|$)#', $intended)) {
+        if (is_string($intended) && $intended !== '' && preg_match('#/(service-packages/.+/checkout|gift-package|pricing|tutor/interview)(/|\?|$)#', $intended)) {
             session()->forget('url.intended');
 
             return redirect($intended)->withCookie($cookie);
@@ -649,5 +653,22 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/')->with('success', 'تم تسجيل الخروج بنجاح');
+    }
+
+    protected function redirectIfTutorInterviewIntended(): ?\Illuminate\Http\RedirectResponse
+    {
+        $intended = session('url.intended');
+        if (! is_string($intended) || $intended === '') {
+            return null;
+        }
+
+        $path = parse_url($intended, PHP_URL_PATH);
+        if (! is_string($path) || ! str_starts_with($path, '/tutor/interview')) {
+            return null;
+        }
+
+        session()->forget('url.intended');
+
+        return redirect($intended);
     }
 }

@@ -39,7 +39,10 @@ class TutorInterviewBookingService
             'admin_notes' => $application->admin_notes,
         ]);
 
-        return $application->fresh();
+        $application = $application->fresh();
+        $this->notify->notifyInterviewInvited($application);
+
+        return $application;
     }
 
     public function bookSlot(TutorApplication $application, TutorInterviewSlot $slot, ?User $actor = null): TutorInterview

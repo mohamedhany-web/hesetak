@@ -94,9 +94,14 @@ class EmployeeController extends Controller
             'employee_code' => 'nullable|string|unique:users,employee_code',
             'hire_date' => 'required|date',
             'salary' => 'nullable|numeric|min:0',
+            'salary_currency' => 'nullable|string|in:SAR,USD,EGP',
             'is_active' => 'boolean',
             'rbac_role' => 'nullable|integer|exists:roles,id',
         ]);
+
+        if (empty($validated['salary_currency'])) {
+            $validated['salary_currency'] = ! empty($validated['salary']) ? platform_currency() : null;
+        }
 
         // إنشاء رمز الموظف إذا لم يتم توفيره
         if (empty($validated['employee_code'])) {
@@ -136,6 +141,7 @@ class EmployeeController extends Controller
                 'title' => 'اتفاقية عمل - ' . $employee->name,
                 'description' => 'اتفاقية عمل تلقائية تم إنشاؤها عند تسجيل الموظف',
                 'salary' => $validated['salary'],
+                'salary_currency' => $validated['salary_currency'] ?? null,
                 'start_date' => $validated['hire_date'],
                 'status' => 'active',
                 'contract_terms' => 'شروط العقد الأساسية',
@@ -198,6 +204,7 @@ class EmployeeController extends Controller
             'hire_date' => 'required|date',
             'termination_date' => 'nullable|date|after:hire_date',
             'salary' => 'nullable|numeric|min:0',
+            'salary_currency' => 'nullable|string|in:SAR,USD,EGP',
             'employee_notes' => 'nullable|string',
             'bank_name' => 'nullable|string|max:255',
             'bank_branch' => 'nullable|string|max:255',
@@ -215,6 +222,10 @@ class EmployeeController extends Controller
         }
 
         $validated['is_active'] = $request->has('is_active') ? true : false;
+
+        if (empty($validated['salary_currency']) && ! empty($validated['salary'])) {
+            $validated['salary_currency'] = $employee->salary_currency ?: platform_currency();
+        }
 
         $employee->update($validated);
 

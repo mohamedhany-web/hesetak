@@ -242,7 +242,12 @@ class TutorApplicationController extends Controller
             return back()->withErrors($e->errors())->with('error', collect($e->errors())->flatten()->first());
         }
 
-        return back()->with('success', 'تمت دعوة المرشح لاختيار موعد مقابلة. رابط الاختيار: '.route('tutor.interview.pick'));
+        $pickUrl = route('tutor.interview.pick');
+
+        return back()->with(
+            'success',
+            'تمت دعوة المرشح لاختيار موعد المقابلة. أُرسلت إشعارات للبريد/الواتساب إن وُجدت. رابط الاختيار: '.$pickUrl
+        );
     }
 
     public function markInterviewPassed(Request $request, TutorApplication $tutorApplication, TutorInterviewBookingService $booking): RedirectResponse

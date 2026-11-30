@@ -15,6 +15,7 @@
     $teachingCourseIds = $user ? $user->teachingAdvancedCourseIds() : collect();
     $myCoursesCount = $teachingCourseIds->count();
     $hasTeachingCourses = $myCoursesCount > 0 && $showCourses;
+    $canManageAssignments = $user && method_exists($user, 'canManageCourseAssignments') && $user->canManageCourseAssignments();
     $canAccessCurriculumLibrary = instructor_ui('show_libraries', true) && $user && $user->isAcademyWorkingInstructor();
 
     $navItems = [
@@ -35,7 +36,7 @@
         ['route' => 'instructor.libraries.videos.index', 'match' => ['instructor.libraries.videos.*'], 'label' => __('instructor.videos_for_students'), 'fa' => 'fas fa-film', 'when' => $canAccessCurriculumLibrary],
         ['route' => 'instructor.lecture-recordings.index', 'match' => ['instructor.lecture-recordings.*'], 'label' => __('instructor.lecture_recordings'), 'fa' => 'fas fa-video', 'when' => $hasTeachingCourses],
         ['route' => 'instructor.lectures.index', 'match' => ['instructor.lectures.*'], 'label' => __('instructor.lectures'), 'fa' => 'fas fa-chalkboard', 'when' => $hasTeachingCourses && ($isInstructor || $user->hasPermission('instructor.manage.lectures'))],
-        ['route' => 'instructor.assignments.index', 'match' => ['instructor.assignments.*'], 'label' => __('instructor.assignments'), 'fa' => 'fas fa-tasks', 'when' => $hasTeachingCourses && ($isInstructor || $user->hasPermission('instructor.manage.assignments'))],
+        ['route' => 'instructor.assignments.index', 'match' => ['instructor.assignments.*'], 'label' => __('instructor.assignments'), 'fa' => 'fas fa-tasks', 'when' => $canManageAssignments && ($isInstructor || $user->hasPermission('instructor.manage.assignments'))],
         ['route' => 'instructor.exams.index', 'match' => ['instructor.exams.*'], 'label' => __('instructor.exams'), 'fa' => 'fas fa-clipboard-check', 'when' => $hasTeachingCourses && ($isInstructor || $user->hasPermission('instructor.manage.exams'))],
         ['route' => 'instructor.question-banks.index', 'match' => ['instructor.question-banks.*', 'instructor.questions.*'], 'label' => __('instructor.question_banks'), 'fa' => 'fas fa-database', 'when' => $hasTeachingCourses && $isInstructor],
         ['route' => 'instructor.attendance.index', 'match' => ['instructor.attendance.*'], 'label' => __('instructor.attendance'), 'fa' => 'fas fa-clipboard-list', 'when' => instructor_ui('show_attendance', false) && $hasTeachingCourses && ($isInstructor || $user->hasPermission('instructor.manage.attendance'))],

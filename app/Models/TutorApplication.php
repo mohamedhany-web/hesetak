@@ -66,6 +66,12 @@ class TutorApplication extends Model
         'activated_by',
         'blocked_at',
         'blocked_reason',
+        'email_otp_hash',
+        'email_otp_expires_at',
+        'phone_otp_hash',
+        'phone_otp_expires_at',
+        'email_otp_verified_at',
+        'phone_otp_verified_at',
     ];
 
     protected function casts(): array
@@ -80,6 +86,10 @@ class TutorApplication extends Model
             'reviewed_at' => 'datetime',
             'activated_at' => 'datetime',
             'blocked_at' => 'datetime',
+            'email_otp_expires_at' => 'datetime',
+            'phone_otp_expires_at' => 'datetime',
+            'email_otp_verified_at' => 'datetime',
+            'phone_otp_verified_at' => 'datetime',
         ];
     }
 
@@ -239,6 +249,19 @@ class TutorApplication extends Model
     public function statusLabel(): string
     {
         return self::statusLabels()[$this->status] ?? $this->status;
+    }
+
+    /**
+     * @return array<string, \Illuminate\Support\Carbon>
+     */
+    public static function contactVerifiedDefaults(): array
+    {
+        $now = now();
+
+        return [
+            'email_otp_verified_at' => $now,
+            'phone_otp_verified_at' => $now,
+        ];
     }
 
     public function photoUrl(): ?string

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
-use App\Models\ServicePackage;
 use App\Models\StudentServiceEntitlement;
+use App\Models\ServicePackage;
 use App\Services\StudentEntitlementService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -34,8 +34,6 @@ class ServiceEntitlementController extends Controller
             'global' => StudentEntitlementService::unitsLeft((int) $user->id, ServicePackage::SCOPE_GLOBAL),
         ];
 
-        $packages = ServicePackage::storefrontCatalog(12);
-
-        return view('student.service-entitlements.index', compact('entitlements', 'totals', 'packages'));
+        return view('student.service-entitlements.index', compact('entitlements', 'totals'));
     }
 }

@@ -90,13 +90,13 @@ class HiringFormBuilderTest extends TestCase
             'password' => Hash::make('password'),
         ]);
 
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $payload = $this->buildValidAnswersPayload($form);
         unset($payload['answers'][$custom->id]);
@@ -121,13 +121,13 @@ class HiringFormBuilderTest extends TestCase
             'password' => Hash::make('password'),
         ]);
 
-        $application = TutorApplication::create([
+        $application = TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $payload = $this->buildValidAnswersPayload($form, '01012345611');
 
@@ -166,13 +166,13 @@ class HiringFormBuilderTest extends TestCase
             'password' => Hash::make('password'),
         ]);
 
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $this->actingAs($user)
             ->post(route('public.tutor.apply.profile.store'), $this->buildValidAnswersPayload($form, '01012345612'))

@@ -14,6 +14,7 @@ use App\Services\TutorApplicationActivationService;
 use App\Support\HesetakMatchCatalog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\BuildsFeatureSchema;
 use Tests\TestCase;
@@ -28,23 +29,26 @@ class TutorApplyFlowTest extends TestCase
         $this->buildFeatureSchema();
     }
 
-    public function test_register_creates_account_and_redirects_to_profile(): void
+    public function test_register_creates_account_and_redirects_to_verify(): void
     {
+        Mail::fake();
+
         $response = $this->post(route('public.tutor.apply.register'), [
             'full_name' => 'معلم تجريبي',
             'email' => 'tutor.test@example.com',
+            'country_code' => '+20',
             'phone' => '01012345678',
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ]);
 
-        $response->assertRedirect(route('public.tutor.apply.profile'));
+        $response->assertRedirect(route('public.tutor.apply.verify'));
         $this->assertAuthenticated();
 
         $user = User::query()->where('email', 'tutor.test@example.com')->first();
         $this->assertNotNull($user);
         $this->assertSame('instructor', $user->role);
-        $this->assertSame('01012345678', $user->phone);
+        $this->assertSame('+201012345678', $user->phone);
         $this->assertTrue(Hash::check('Password123', $user->password));
 
         $app = TutorApplication::query()->where('user_id', $user->id)->first();
@@ -55,6 +59,47 @@ class TutorApplyFlowTest extends TestCase
             'user_id' => $user->id,
             'status' => InstructorProfile::STATUS_DRAFT,
         ]);
+    }
+
+    public function test_otp_verification_unlocks_profile_step(): void
+    {
+        Mail::fake();
+
+        $this->post(route('public.tutor.apply.register'), [
+            'full_name' => 'معلم تحقق',
+            'email' => 'otp.tutor@example.com',
+            'country_code' => '+20',
+            'phone' => '01098765432',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])->assertRedirect(route('public.tutor.apply.verify'));
+
+        $user = User::query()->where('email', 'otp.tutor@example.com')->firstOrFail();
+        $application = TutorApplication::query()->where('user_id', $user->id)->firstOrFail();
+
+        $emailCode = '112233';
+        $phoneCode = '445566';
+        $application->update([
+            'email_otp_hash' => Hash::make($emailCode),
+            'email_otp_expires_at' => now()->addMinutes(30),
+            'phone_otp_hash' => Hash::make($phoneCode),
+            'phone_otp_expires_at' => now()->addMinutes(30),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('public.tutor.apply.profile'))
+            ->assertRedirect(route('public.tutor.apply.verify'));
+
+        $this->actingAs($user)
+            ->post(route('public.tutor.apply.verify.store'), [
+                'email_otp' => $emailCode,
+                'phone_otp' => $phoneCode,
+            ])
+            ->assertRedirect(route('public.tutor.apply.profile'));
+
+        $application->refresh();
+        $this->assertNotNull($application->email_otp_verified_at);
+        $this->assertNotNull($application->phone_otp_verified_at);
     }
 
     public function test_profile_submit_and_admin_activate_publishes_profile(): void
@@ -72,13 +117,13 @@ class TutorApplyFlowTest extends TestCase
             'password' => Hash::make('password'),
         ]);
 
-        $application = TutorApplication::create([
+        $application = TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         InstructorProfile::firstOrCreate(
             ['user_id' => $user->id],
@@ -140,6 +185,12 @@ class TutorApplyFlowTest extends TestCase
             'teaching_subject_ids' => [$subject->id],
             'academic_year_ids' => [$year->id],
             'curriculum_types' => [$curriculumKey],
+            'availability' => [
+                1 => ['09:00', '10:00', '11:00'],
+                2 => ['09:00', '10:00', '11:00'],
+                3 => ['09:00', '10:00', '11:00'],
+                4 => ['09:00', '10:00', '11:00'],
+            ],
         ]);
 
         $response->assertRedirect(route('public.tutor.apply.profile'));
@@ -178,12 +229,12 @@ class TutorApplyFlowTest extends TestCase
             'is_active' => true,
             'password' => Hash::make('password'),
         ]);
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $this->actingAs($user)
             ->get(route('public.tutor.apply.profile'))
@@ -198,12 +249,12 @@ class TutorApplyFlowTest extends TestCase
             'is_active' => true,
             'password' => Hash::make('password'),
         ]);
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $this->assertFalse($user->fresh()->canAccessInstructorPanel());
 

@@ -82,10 +82,16 @@
                     <h2>{{ __('instructor.o1a_edit_windows') }}</h2>
                     <p class="id-panel__hint">{{ __('instructor.o1a_edit_hint') }}</p>
                 </div>
-                <button type="button" @click="addSlot()" class="id-btn id-btn--navy" style="min-height:36px;padding:0 12px;font-size:12px">
-                    <i class="fas fa-plus" aria-hidden="true"></i>
-                    {{ __('instructor.o1a_add_slot') }}
-                </button>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                    <button type="button" @click="addSlot()" class="id-btn id-btn--navy" style="min-height:36px;padding:0 12px;font-size:12px">
+                        <i class="fas fa-plus" aria-hidden="true"></i>
+                        {{ __('instructor.o1a_add_slot') }}
+                    </button>
+                    <button type="button" @click="clearAllSlots()" class="id-btn id-btn--outline" style="min-height:36px;padding:0 12px;font-size:12px">
+                        <i class="fas fa-eraser" aria-hidden="true"></i>
+                        {{ __('instructor.o1a_clear_all') }}
+                    </button>
+                </div>
             </header>
 
             @include('partials.timezone-select', [
@@ -208,6 +214,18 @@ function availabilityForm() {
         },
         removeSlot(i) {
             this.slots.splice(i, 1);
+        },
+        clearAllSlots() {
+            if (! window.confirm(@json(__('instructor.o1a_clear_all_confirm')))) {
+                return;
+            }
+            this.slots = [{
+                _uid: this.nextUid++,
+                day_of_week: '1',
+                start_time: '16:00',
+                end_time: '22:00',
+                slot_duration_minutes: '50'
+            }];
         },
         minutes(t) {
             if (!t) return 0;

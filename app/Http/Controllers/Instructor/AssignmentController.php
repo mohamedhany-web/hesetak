@@ -12,6 +12,7 @@ use App\Services\AssignmentFileStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssignmentController extends Controller
 {
@@ -192,6 +193,31 @@ class AssignmentController extends Controller
         ];
 
         return view('instructor.assignments.show', compact('assignment', 'enrollments', 'submissions', 'submissionStats'));
+    }
+
+    public function downloadResource(Assignment $assignment, int $index): StreamedResponse
+    {
+        $instructor = Auth::user();
+
+        $courseId = $assignment->advanced_course_id ?? $assignment->course_id;
+        $course = AdvancedCourse::where('id', $courseId)->first();
+
+        if ((! $course || $course->instructor_id !== $instructor->id)
+            && (int) ($assignment->teacher_id ?? 0) !== (int) $instructor->id) {
+            abort(403, 'غير مسموح لك بالوصول لهذا الواجب');
+        }
+
+        $files = is_array($assignment->resource_attachments) ? $assignment->resource_attachments : [];
+        if (! array_key_exists($index, $files) || ! is_array($files[$index])) {
+            abort(404);
+        }
+
+        $response = AssignmentFileStorage::streamDownload($files[$index]);
+        if (! $response) {
+            abort(404, 'الملف غير موجود على التخزين.');
+        }
+
+        return $response;
     }
 
     /**

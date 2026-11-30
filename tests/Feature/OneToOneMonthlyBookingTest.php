@@ -837,7 +837,7 @@ class OneToOneMonthlyBookingTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(OneToOneSession::STATUS_SCHEDULED, $session->fresh()->status);
-        $this->assertSame(0, (int) $entitlement->fresh()->units_used);
+        $this->assertSame(1, (int) $entitlement->fresh()->units_used);
         $this->assertSame(1, StudentEntitlementService::bookableUnitsLeft($entitlement->fresh()));
     }
 

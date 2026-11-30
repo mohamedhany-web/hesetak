@@ -44,7 +44,11 @@
             <span class="id-kpi__body">
                 <span class="id-kpi__label">{{ __('instructor.total_earned') }}</span>
                 <span class="id-kpi__value" style="font-size:1.15rem">{{ number_format($stats['total_earned'], 2) }} {{ $currency }}</span>
-                <span class="id-field__hint" style="margin-top:2px">{{ $currency }}</span>
+                @if(($stats['pending_approved'] ?? 0) > 0)
+                    <span class="id-field__hint" style="margin-top:2px">{{ __('instructor.pending_approved_earnings') }}: {{ number_format($stats['pending_approved'], 2) }} {{ $currency }}</span>
+                @else
+                    <span class="id-field__hint" style="margin-top:2px">{{ $currency }}</span>
+                @endif
             </span>
         </article>
         <article class="id-kpi" style="cursor:default">

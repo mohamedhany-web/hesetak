@@ -557,6 +557,18 @@ Route::get('/instructors/{instructor}', [\App\Http\Controllers\Public\Instructor
     ->name('public.instructors.show');
 Route::get('/tutor/apply', [\App\Http\Controllers\Public\TutorApplyController::class, 'create'])->name('public.tutor.apply');
 Route::post('/tutor/apply/register', [\App\Http\Controllers\Public\TutorApplyController::class, 'register'])->name('public.tutor.apply.register');
+Route::get('/tutor/apply/verify', [\App\Http\Controllers\Public\TutorApplyController::class, 'verify'])
+    ->middleware(['auth', 'role:instructor|teacher'])
+    ->name('public.tutor.apply.verify');
+Route::post('/tutor/apply/verify', [\App\Http\Controllers\Public\TutorApplyController::class, 'submitVerify'])
+    ->middleware(['auth', 'role:instructor|teacher'])
+    ->name('public.tutor.apply.verify.store');
+Route::post('/tutor/apply/verify/resend-email', [\App\Http\Controllers\Public\TutorApplyController::class, 'resendEmailOtp'])
+    ->middleware(['auth', 'role:instructor|teacher'])
+    ->name('public.tutor.apply.verify.resend_email');
+Route::post('/tutor/apply/verify/resend-phone', [\App\Http\Controllers\Public\TutorApplyController::class, 'resendPhoneOtp'])
+    ->middleware(['auth', 'role:instructor|teacher'])
+    ->name('public.tutor.apply.verify.resend_phone');
 Route::get('/tutor/apply/profile', [\App\Http\Controllers\Public\TutorApplyController::class, 'profile'])
     ->middleware(['auth', 'role:instructor|teacher'])
     ->name('public.tutor.apply.profile');
@@ -1041,6 +1053,7 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
         Route::get('/curriculum-library/{item:slug}', [\App\Http\Controllers\Student\CurriculumLibraryController::class, 'show'])->name('curriculum-library.show');
 
         Route::get('/service-entitlements', [\App\Http\Controllers\Student\ServiceEntitlementController::class, 'index'])->name('student.service-entitlements.index');
+        Route::get('/suggested-packages', [\App\Http\Controllers\Student\SuggestedPackageController::class, 'index'])->name('student.suggested-packages.index');
 
         // فصول حصتك — الطالب: دخول الغرفة فقط (بدون إنشاء/إدارة اجتماعات)
         $studentMeetingDenied = 'لا يمكن للطلاب إنشاء أو إدارة اجتماعات مباشرة. انضم من جدولك أو من حصصك/فصولك.';
@@ -1607,6 +1620,9 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
         // إدارة الواجبات والمشاريع (مسار الكورس قبل المسارات الأخرى لتفادي التعارض)
         Route::get('/assignments/course/{course}', [\App\Http\Controllers\Admin\AssignmentController::class, 'indexByCourse'])->name('assignments.by-course');
         Route::resource('assignments', \App\Http\Controllers\Admin\AssignmentController::class);
+        Route::get('/assignments/{assignment}/resources/{index}', [\App\Http\Controllers\Admin\AssignmentController::class, 'downloadResource'])
+            ->whereNumber('index')
+            ->name('assignments.resource');
         Route::get('/assignments/{assignment}/submissions', [\App\Http\Controllers\Admin\AssignmentController::class, 'submissions'])->name('assignments.submissions');
         Route::post('/assignments/{assignment}/grade/{submission}', [\App\Http\Controllers\Admin\AssignmentController::class, 'grade'])->name('assignments.grade');
 
@@ -2296,6 +2312,10 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
             ->name('certificates.file');
         Route::resource('achievements', \App\Http\Controllers\Student\AchievementController::class)->only(['index', 'show']);
         Route::resource('assignments', \App\Http\Controllers\Student\AssignmentController::class)->only(['index', 'show']);
+        Route::get('/assignments/{assignment}/resources/{index}', [\App\Http\Controllers\Student\AssignmentController::class, 'downloadResource'])
+            ->whereNumber('index')
+            ->middleware(['ownership:assignment,assignment'])
+            ->name('assignments.resource');
         Route::post('/assignments/{assignment}/submit', [\App\Http\Controllers\Student\AssignmentController::class, 'submit'])
             ->middleware(['ownership:assignment,assignment'])
             ->name('assignments.submit');
@@ -2475,6 +2495,9 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
 
         Route::post('/lectures/{lecture}/update-status', [\App\Http\Controllers\Instructor\LectureController::class, 'updateStatus'])->name('lectures.update-status');
         Route::resource('assignments', \App\Http\Controllers\Instructor\AssignmentController::class);
+        Route::get('/assignments/{assignment}/resources/{index}', [\App\Http\Controllers\Instructor\AssignmentController::class, 'downloadResource'])
+            ->whereNumber('index')
+            ->name('assignments.resource');
         Route::get('/assignments/{assignment}/submissions', [\App\Http\Controllers\Instructor\AssignmentController::class, 'submissions'])->name('assignments.submissions');
         Route::post('/assignments/{assignment}/grade/{submission}', [\App\Http\Controllers\Instructor\AssignmentController::class, 'grade'])->name('assignments.grade');
         Route::resource('exams', \App\Http\Controllers\Instructor\ExamController::class);

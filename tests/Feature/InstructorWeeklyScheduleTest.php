@@ -160,6 +160,9 @@ class InstructorWeeklyScheduleTest extends TestCase
                 'timezone' => 'America/New_York',
                 'slots' => [
                     ['day_of_week' => 1, 'start_time' => '18:00', 'end_time' => '19:00', 'slot_duration_minutes' => 50],
+                    ['day_of_week' => 2, 'start_time' => '18:00', 'end_time' => '19:00', 'slot_duration_minutes' => 50],
+                    ['day_of_week' => 3, 'start_time' => '18:00', 'end_time' => '19:00', 'slot_duration_minutes' => 50],
+                    ['day_of_week' => 4, 'start_time' => '18:00', 'end_time' => '19:00', 'slot_duration_minutes' => 50],
                 ],
             ])
             ->assertRedirect()

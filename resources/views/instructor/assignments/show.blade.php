@@ -66,16 +66,20 @@
                 <h2><i class="fas fa-paperclip" aria-hidden="true"></i> {{ __('instructor.assignment_attachments_students') }}</h2>
             </header>
             <div class="id-meta">
-                @foreach($instrRes as $att)
+                @foreach($instrRes as $resIndex => $att)
                     @php
                         $p = is_array($att) ? ($att['path'] ?? '') : '';
-                        $u = $p ? (\App\Services\AssignmentFileStorage::publicUrl($p) ?? '#') : '#';
+                        $publicUrl = $p ? \App\Services\AssignmentFileStorage::publicUrl($p) : null;
+                        $downloadUrl = Route::has('instructor.assignments.resource')
+                            ? route('instructor.assignments.resource', [$assignment, $resIndex])
+                            : null;
+                        $u = $publicUrl ?? $downloadUrl ?? '#';
                         $lb = is_array($att) ? ($att['original_name'] ?? basename($p)) : '';
                     @endphp
                     <div class="id-meta__row">
                         <span class="id-meta__ico"><i class="fas fa-file" aria-hidden="true"></i></span>
                         <span>{{ __('instructor.attachments_label') ?? 'ملف' }}</span>
-                        <strong><a href="{{ $u }}" target="_blank" rel="noopener" class="id-link">{{ $lb }}</a></strong>
+                        <strong><a href="{{ $u }}" @if($publicUrl) target="_blank" rel="noopener" @endif class="id-link">{{ $lb }}</a></strong>
                     </div>
                 @endforeach
             </div>

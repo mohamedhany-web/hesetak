@@ -13,6 +13,7 @@ use App\Support\AttachesCourseCurriculumItems;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssignmentController extends Controller
 {
@@ -122,6 +123,21 @@ class AssignmentController extends Controller
         ];
 
         return view('admin.assignments.show', compact('assignment', 'submissions', 'submissionStats'));
+    }
+
+    public function downloadResource(Assignment $assignment, int $index): StreamedResponse
+    {
+        $files = is_array($assignment->resource_attachments) ? $assignment->resource_attachments : [];
+        if (! array_key_exists($index, $files) || ! is_array($files[$index])) {
+            abort(404);
+        }
+
+        $response = AssignmentFileStorage::streamDownload($files[$index]);
+        if (! $response) {
+            abort(404, 'الملف غير موجود على التخزين.');
+        }
+
+        return $response;
     }
 
     /**

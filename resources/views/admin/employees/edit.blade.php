@@ -101,9 +101,25 @@
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">الراتب</label>
+                        @php
+                            $salaryCurrency = strtoupper((string) old('salary_currency', $employee->salary_currency ?: platform_currency()));
+                            if (! in_array($salaryCurrency, ['SAR', 'USD', 'EGP'], true)) {
+                                $salaryCurrency = platform_currency();
+                            }
+                        @endphp
                         <input type="number" name="salary" value="{{ old('salary', $employee->salary) }}" min="0" step="0.01" 
                                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
                         @error('salary')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">عملة الراتب</label>
+                        <select name="salary_currency" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                            <option value="SAR" @selected($salaryCurrency === 'SAR')>SAR — ريال سعودي</option>
+                            <option value="USD" @selected($salaryCurrency === 'USD')>USD — دولار</option>
+                            <option value="EGP" @selected($salaryCurrency === 'EGP')>EGP — جنيه مصري</option>
+                        </select>
+                        @error('salary_currency')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
                     </div>
 
                     <div>

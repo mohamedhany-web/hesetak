@@ -366,7 +366,7 @@ class PlacementController extends Controller
                 $scheduleNote = '';
                 if ($request->boolean('save_as_teacher_schedule', true)) {
                     AppTimezone::persistForUser($instructor, $clockTz);
-                    $added = OneToOneAvailabilityService::ensureWindows(
+                    $added = OneToOneAvailabilityService::syncWindowsForDays(
                         (int) $instructor->id,
                         $weekly,
                         OneToOneSession::defaultDurationMinutes()

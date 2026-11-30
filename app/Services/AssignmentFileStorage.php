@@ -6,6 +6,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * مرفقات الواجبات (ملفات المدرب مع الواجب + تسليمات الطلاب) — محلي أو Cloudflare R2 / S3.
@@ -116,6 +117,38 @@ class AssignmentFileStorage
                 self::deletePath($path);
             }
         }
+    }
+
+    /**
+     * @param  array{path?: string, original_name?: string, mime?: string|null}|mixed  $attachment
+     */
+    public static function streamDownload(array $attachment): ?StreamedResponse
+    {
+        $path = is_array($attachment) ? (string) ($attachment['path'] ?? '') : '';
+        if ($path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        $path = str_replace('\\', '/', ltrim($path, '/'));
+        $filename = basename(str_replace(["\0", '\\'], '', (string) ($attachment['original_name'] ?? basename($path))));
+        if ($filename === '' || $filename === '.') {
+            $filename = 'attachment';
+        }
+
+        foreach (array_unique([self::resolvedDisk(), 'public', 'r2', 's3']) as $diskName) {
+            if (! in_array($diskName, ['public', 'r2', 's3'], true)) {
+                continue;
+            }
+            try {
+                $disk = Storage::disk($diskName);
+                if ($disk->exists($path)) {
+                    return $disk->download($path, $filename);
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        return null;
     }
 
     public static function deletePath(?string $path): void

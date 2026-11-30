@@ -69,6 +69,7 @@ class User extends Authenticatable
         'hire_date',
         'termination_date',
         'salary',
+        'salary_currency',
         'employee_notes',
         'bank_name',
         'bank_branch',
@@ -1461,6 +1462,34 @@ class User extends Authenticatable
     public function hasTeachingCourses(): bool
     {
         return $this->teachingAdvancedCourseIds()->isNotEmpty();
+    }
+
+    /**
+     * واجبات/أدوات محتوى الكورس — يشمل معلمي 1:1 حتى بدون كورس مسجّل تقليدي.
+     */
+    public function canManageCourseAssignments(): bool
+    {
+        if ($this->hasTeachingCourses()) {
+            return true;
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('one_to_one_sessions')) {
+            if (OneToOneSession::query()->where('instructor_id', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('advanced_courses')) {
+            $deliveryOneToOne = \App\Services\CourseSubscriptionService::DELIVERY_ONE_TO_ONE;
+
+            return AdvancedCourse::query()
+                ->where('instructor_id', $this->id)
+                ->where('is_active', true)
+                ->where('delivery_type', $deliveryOneToOne)
+                ->exists();
+        }
+
+        return false;
     }
 
     /**

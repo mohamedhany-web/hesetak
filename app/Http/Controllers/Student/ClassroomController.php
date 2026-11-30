@@ -340,7 +340,10 @@ class ClassroomController extends Controller
         // لا نُغلق الحصة تلقائياً عند دخول الطالب بعد انتهاء المدة المخططة —
         // ذلك كان يطرد الطالب بينما المعلم يبقى داخل LiveKit وحيداً.
         // الإغلاق الرسمي فقط عبر ended_at (زر إنهاء المضيف) أو مهلة طويلة جداً (stale).
-        $staleAfterMinutes = max($effectiveDurationMinutes + 180, 240);
+        $isLinkedOneToOne = filled($meeting->one_to_one_session_id);
+        $staleAfterMinutes = $isLinkedOneToOne
+            ? max($effectiveDurationMinutes + 30, 60)
+            : max($effectiveDurationMinutes + 180, 240);
         if ($meeting->started_at && $meeting->started_at->copy()->addMinutes($staleAfterMinutes)->isPast()) {
             if (! $meeting->ended_at) {
                 $meeting->update(['ended_at' => now()]);
@@ -364,7 +367,6 @@ class ClassroomController extends Controller
         );
         // العدّ التنازلي: لا نطرد أحداً لأن started_at أُحرق بدخول مبكر.
         // للحصص 1:1 نفضّل scheduled_for كنقطة أساس عند وجودها.
-        $isLinkedOneToOne = filled($meeting->one_to_one_session_id);
         $meetingStartsAt = null;
         $isTrialSession = $isLinkedOneToOne && (bool) ($meeting->oneToOneSession?->is_complimentary ?? false);
         if ($isTrialSession && ! $canManageMeeting && $meeting->scheduled_for) {
@@ -380,9 +382,9 @@ class ClassroomController extends Controller
                 $anchor = $meeting->started_at->copy();
             }
             $meetingEndsAt = $anchor->addMinutes($effectiveDurationMinutes);
-            if ($meetingEndsAt->lte(now())) {
-                $meetingEndsAt = now()->addMinutes(max(5, $effectiveDurationMinutes));
-            }
+        } elseif ($isLinkedOneToOne) {
+            $anchor = $meeting->started_at?->copy() ?? now();
+            $meetingEndsAt = $anchor->copy()->addMinutes($effectiveDurationMinutes);
         } elseif ($canManageMeeting) {
             if ($meeting->started_at) {
                 $meetingEndsAt = $meeting->started_at->copy()->addMinutes($effectiveDurationMinutes);
@@ -410,6 +412,22 @@ class ClassroomController extends Controller
         } else {
             $meetingEndsAt = now()->addMinutes($effectiveDurationMinutes);
         }
+
+        if ($isLinkedOneToOne && $meetingEndsAt->lte(now())) {
+            if (! $meeting->ended_at) {
+                $meeting->update(['ended_at' => now()]);
+            }
+            $this->completeLinkedOneToOneIfNeeded($meeting);
+            $back = request()->routeIs('instructor.*')
+                ? route('instructor.consultations.index')
+                : route('dashboard');
+
+            return redirect()->to($back)
+                ->with('error', $meeting->consultation_request_id
+                    ? 'انتهت مدة جلسة الاستشارة.'
+                    : 'انتهت مدة الاجتماع المسموح بها.');
+        }
+
         $useInstructorRoutes = request()->routeIs('instructor.*') || $canManageMeeting;
         $subscriptionFeatureMenuItems = [];
         $subscriptionPackageLabel = null;

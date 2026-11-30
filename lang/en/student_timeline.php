@@ -291,6 +291,8 @@ return [
     'no_credits_hint' => 'Buy a package to get started — it will show up here.',
     'suggested_packages' => 'Suggested packages',
     'suggested_packages_hint' => 'Recharge quickly, then book your next session',
+    'no_packages_title' => 'No suggested packages right now',
+    'no_packages_hint' => 'Browse the full catalog or return to your credits.',
     'session_unit' => 'session',
     'valid_for' => 'Valid',
     'recharge_package' => 'Recharge package',

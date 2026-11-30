@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\TutorApplication;
 use App\Models\TutorInterview;
 use App\Models\TutorInterviewSlot;
+use App\Models\User;
 use App\Services\LiveKitTokenService;
 use App\Services\TutorInterviewBookingService;
 use Illuminate\Http\RedirectResponse;
@@ -18,12 +19,28 @@ class TutorInterviewController extends Controller
     public function pick(Request $request): View|RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user && $user->isInstructor(), 403);
+        abort_unless($user, 403);
+
+        if (! $this->userMayAccessInterviewScheduling($user)) {
+            if ($user->isAdmin()) {
+                return redirect()
+                    ->route('admin.dashboard')
+                    ->with('error', 'صفحة اختيار موعد المقابلة للمتقدّمين فقط. أرسل رابط اختيار الموعد للمرشح أو سجّل الدخول بحسابه.');
+            }
+
+            abort(403, 'ليس لديك صلاحية لاختيار موعد مقابلة.');
+        }
 
         $application = TutorApplication::query()
             ->where('user_id', $user->id)
             ->orderByDesc('id')
-            ->firstOrFail();
+            ->first();
+
+        if (! $application) {
+            return redirect()
+                ->route('public.tutor.apply.profile')
+                ->with('error', 'لم نعثر على طلب توظيف مرتبط بحسابك. أكمل ملف التقديم أولاً.');
+        }
 
         if ($application->status === TutorApplication::STATUS_BLOCKED_NO_SHOW) {
             return view('tutor.interview-blocked', compact('application'));
@@ -35,7 +52,7 @@ class TutorInterviewController extends Controller
         ], true)) {
             return redirect()
                 ->route('public.tutor.apply.profile')
-                ->with('error', 'لا توجد دعوة مقابلة مفتوحة حالياً.');
+                ->with('error', 'لا توجد دعوة مقابلة مفتوحة على طلبك حالياً. إن كانت الإدارة قد دعتك، تأكد من تسجيل الدخول بنفس البريد المستخدم في الطلب.');
         }
 
         $slots = TutorInterviewSlot::query()
@@ -58,7 +75,8 @@ class TutorInterviewController extends Controller
     public function book(Request $request, TutorInterviewBookingService $booking): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user && $user->isInstructor(), 403);
+        abort_unless($user, 403);
+        abort_unless($this->userMayAccessInterviewScheduling($user), 403);
 
         $data = $request->validate([
             'slot_id' => ['required', 'integer', 'exists:tutor_interview_slots,id'],
@@ -67,7 +85,13 @@ class TutorInterviewController extends Controller
         $application = TutorApplication::query()
             ->where('user_id', $user->id)
             ->orderByDesc('id')
-            ->firstOrFail();
+            ->first();
+
+        if (! $application) {
+            return redirect()
+                ->route('public.tutor.apply.profile')
+                ->with('error', 'لم نعثر على طلب توظيف مرتبط بحسابك.');
+        }
 
         $slot = TutorInterviewSlot::query()->findOrFail($data['slot_id']);
 
@@ -120,5 +144,16 @@ class TutorInterviewController extends Controller
             'user' => $user,
             'lkRole' => $isAdmin ? 'host' : 'participant',
         ]);
+    }
+
+    private function userMayAccessInterviewScheduling(User $user): bool
+    {
+        if ($user->isInstructor() || $user->isTeacher()) {
+            return true;
+        }
+
+        return TutorApplication::query()
+            ->where('user_id', $user->id)
+            ->exists();
     }
 }

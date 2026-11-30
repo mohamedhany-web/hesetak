@@ -8,6 +8,7 @@ use App\Models\OneToOneWeeklyAvailability;
 use App\Support\AppTimezone;
 use App\Support\WeeklyScheduleTime;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 
@@ -46,9 +47,11 @@ class OneToOneAvailabilityService
     public static function syncRules(int $instructorId, array $rows): void
     {
         $default = (int) config('private_lessons.lesson_duration_minutes', 50);
-        $normalized = WeeklyScheduleTime::normalizeRows($rows, 180, $default);
+        $normalized = self::dedupeIdenticalWindows(
+            WeeklyScheduleTime::normalizeRows($rows, 180, $default)
+        );
 
-        OneToOneWeeklyAvailability::query()->where('instructor_id', $instructorId)->delete();
+        self::purgeAllRulesForInstructor($instructorId);
 
         foreach ($normalized as $row) {
             OneToOneWeeklyAvailability::create([
@@ -63,14 +66,58 @@ class OneToOneAvailabilityService
     }
 
     /**
-     * أضف نوافذ أسبوعية للمعلم دون مسح الجدول الحالي (تسكين الإدارة).
+     * استبدال نوافذ أيام محددة ثم إدراج المواعيد الجديدة (تسكين الإدارة).
+     *
+     * @param  array<int, array{day_of_week?:mixed,time?:mixed,start_time?:mixed}>  $weeklySlots
+     */
+    public static function syncWindowsForDays(int $instructorId, array $weeklySlots, ?int $durationMinutes = null): int
+    {
+        $durationMinutes = max(30, min(180, $durationMinutes ?: (int) config('private_lessons.lesson_duration_minutes', 50)));
+
+        $days = collect($weeklySlots)
+            ->map(fn ($slot) => (int) ($slot['day_of_week'] ?? 0))
+            ->filter(fn ($day) => $day >= 1 && $day <= 7)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($days !== []) {
+            $query = OneToOneWeeklyAvailability::query()
+                ->where('instructor_id', $instructorId)
+                ->whereIn('day_of_week', $days);
+            if (in_array(SoftDeletes::class, class_uses_recursive(OneToOneWeeklyAvailability::class), true)) {
+                $query->forceDelete();
+            } else {
+                $query->delete();
+            }
+        }
+
+        return self::insertWeeklyWindows($instructorId, $weeklySlots, $durationMinutes);
+    }
+
+    /**
+     * أضف نوافذ أسبوعية للمعلم دون مسح الجدول الحالي.
      *
      * @param  array<int, array{day_of_week?:mixed,time?:mixed,start_time?:mixed}>  $weeklySlots
      */
     public static function ensureWindows(int $instructorId, array $weeklySlots, ?int $durationMinutes = null): int
     {
         $durationMinutes = max(30, min(180, $durationMinutes ?: (int) config('private_lessons.lesson_duration_minutes', 50)));
+
+        return self::insertWeeklyWindows($instructorId, $weeklySlots, $durationMinutes, skipDuplicates: true);
+    }
+
+    /**
+     * @param  array<int, array{day_of_week?:mixed,time?:mixed,start_time?:mixed}>  $weeklySlots
+     */
+    private static function insertWeeklyWindows(
+        int $instructorId,
+        array $weeklySlots,
+        int $durationMinutes,
+        bool $skipDuplicates = false
+    ): int {
         $created = 0;
+        $existing = $skipDuplicates ? self::rulesForInstructor($instructorId) : collect();
 
         foreach ($weeklySlots as $slot) {
             $day = (int) ($slot['day_of_week'] ?? 0);
@@ -79,18 +126,20 @@ class OneToOneAvailabilityService
                 continue;
             }
 
-            $already = self::rulesForInstructor($instructorId)->contains(function ($rule) use ($day, $time) {
-                if ((int) $rule->day_of_week !== $day) {
-                    return false;
-                }
-                $start = is_string($rule->start_time)
-                    ? substr($rule->start_time, 0, 5)
-                    : $rule->start_time->format('H:i');
+            if ($skipDuplicates) {
+                $already = $existing->contains(function ($rule) use ($day, $time) {
+                    if ((int) $rule->day_of_week !== $day) {
+                        return false;
+                    }
+                    $start = is_string($rule->start_time)
+                        ? substr($rule->start_time, 0, 5)
+                        : $rule->start_time->format('H:i');
 
-                return WeeklyScheduleTime::normalize($start) === $time;
-            });
-            if ($already) {
-                continue;
+                    return WeeklyScheduleTime::normalize($start) === $time;
+                });
+                if ($already) {
+                    continue;
+                }
             }
 
             $endMins = WeeklyScheduleTime::toMinutes($time) + $durationMinutes;
@@ -110,6 +159,37 @@ class OneToOneAvailabilityService
         }
 
         return $created;
+    }
+
+    private static function purgeAllRulesForInstructor(int $instructorId): void
+    {
+        $query = OneToOneWeeklyAvailability::query()->where('instructor_id', $instructorId);
+        if (in_array(SoftDeletes::class, class_uses_recursive(OneToOneWeeklyAvailability::class), true)) {
+            $query->forceDelete();
+        } else {
+            $query->delete();
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private static function dedupeIdenticalWindows(array $rows): array
+    {
+        $seen = [];
+        $out = [];
+
+        foreach ($rows as $row) {
+            $key = ($row['day_of_week'] ?? '').'|'.($row['start_time'] ?? '');
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = $row;
+        }
+
+        return $out;
     }
 
     /**

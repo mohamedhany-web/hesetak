@@ -115,11 +115,47 @@
                 </dl>
             </article>
 
+            @php
+                $weeklyAvailability = data_get($application->answers, 'weekly_availability');
+                $availabilityDayLabels = [
+                    1 => 'الأحد', 2 => 'الاثنين', 3 => 'الثلاثاء', 4 => 'الأربعاء',
+                    5 => 'الخميس', 6 => 'الجمعة', 7 => 'السبت',
+                ];
+            @endphp
+            @if(is_array($weeklyAvailability) && count($weeklyAvailability))
+                <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft">
+                    <h3 class="text-base font-semibold text-ink">المواعيد المتاحة أسبوعياً</h3>
+                    <p class="mt-1 text-xs text-muted">كما أدخلها المتقدّم في ملف التقديم (٤ أيام × ٣ أوقات).</p>
+                    <dl class="mt-3 space-y-2 text-sm">
+                        @foreach($availabilityDayLabels as $dayKey => $dayLabel)
+                            @php
+                                $times = array_values(array_filter(array_map(
+                                    fn ($time) => trim((string) $time),
+                                    (array) ($weeklyAvailability[$dayKey] ?? $weeklyAvailability[(string) $dayKey] ?? [])
+                                )));
+                            @endphp
+                            @if(count($times))
+                                <div class="rounded-xl border border-line bg-canvas px-3 py-2">
+                                    <dt class="text-xs font-medium text-muted">{{ $dayLabel }}</dt>
+                                    <dd class="mt-1 flex flex-wrap gap-2 font-semibold text-ink" dir="ltr">
+                                        @foreach($times as $time)
+                                            <span class="rounded-lg bg-surface px-2 py-1 text-xs">{{ $time }}</span>
+                                        @endforeach
+                                    </dd>
+                                </div>
+                            @endif
+                        @endforeach
+                    </dl>
+                </article>
+            @endif
+
             @if(is_array($application->answers) && count($application->answers))
                 <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft">
                     <h3 class="text-base font-semibold text-ink">إجابات نموذج التقديم</h3>
                     <dl class="mt-3 grid gap-3 text-sm">
-                        @foreach($application->answers as $answer)
+                        @foreach($application->answers as $answerKey => $answer)
+                            @if($answerKey === 'weekly_availability') @continue @endif
+                            @if(! is_array($answer)) @continue @endif
                             @php
                                 $label = $answer['label'] ?? 'حقل';
                                 $isFile = ($answer['type'] ?? '') === 'file';

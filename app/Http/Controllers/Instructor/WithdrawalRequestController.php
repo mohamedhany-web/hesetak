@@ -14,33 +14,13 @@ class WithdrawalRequestController extends Controller
     public function index()
     {
         $instructor = auth()->user();
-        
+
         $withdrawals = WithdrawalRequest::where('instructor_id', $instructor->id)
             ->with(['payment'])
             ->orderBy('created_at', 'desc')
             ->paginate(15);
 
-        // حساب الماديات المتاحة
-        $totalEarned = AgreementPayment::where('instructor_id', $instructor->id)
-            ->where('status', AgreementPayment::STATUS_PAID)
-            ->sum('amount');
-        
-        $totalWithdrawn = WithdrawalRequest::where('instructor_id', $instructor->id)
-            ->whereIn('status', [WithdrawalRequest::STATUS_COMPLETED, WithdrawalRequest::STATUS_PROCESSING])
-            ->sum('amount');
-        
-        $pendingWithdrawals = WithdrawalRequest::where('instructor_id', $instructor->id)
-            ->whereIn('status', [WithdrawalRequest::STATUS_PENDING, WithdrawalRequest::STATUS_APPROVED])
-            ->sum('amount');
-
-        $availableAmount = $totalEarned - $totalWithdrawn - $pendingWithdrawals;
-
-        $stats = [
-            'total_earned' => $totalEarned,
-            'total_withdrawn' => $totalWithdrawn,
-            'pending_withdrawals' => $pendingWithdrawals,
-            'available_amount' => max(0, $availableAmount),
-        ];
+        $stats = $this->instructorWithdrawalStats((int) $instructor->id);
 
         return view('instructor.withdrawals.index', compact('withdrawals', 'stats'));
     }
@@ -57,26 +37,7 @@ class WithdrawalRequestController extends Controller
                 ->with('error', 'الصرف موقوف حتى إكمال تقارير الحصص. لديك '.$count.' حصة بانتظار التقرير.');
         }
 
-        $totalEarned = AgreementPayment::where('instructor_id', $instructor->id)
-            ->where('status', AgreementPayment::STATUS_PAID)
-            ->sum('amount');
-
-        $totalWithdrawn = WithdrawalRequest::where('instructor_id', $instructor->id)
-            ->whereIn('status', [WithdrawalRequest::STATUS_COMPLETED, WithdrawalRequest::STATUS_PROCESSING])
-            ->sum('amount');
-
-        $pendingWithdrawals = WithdrawalRequest::where('instructor_id', $instructor->id)
-            ->whereIn('status', [WithdrawalRequest::STATUS_PENDING, WithdrawalRequest::STATUS_APPROVED])
-            ->sum('amount');
-
-        $availableAmount = max(0, $totalEarned - $totalWithdrawn - $pendingWithdrawals);
-
-        $stats = [
-            'total_earned' => $totalEarned,
-            'total_withdrawn' => $totalWithdrawn,
-            'pending_withdrawals' => $pendingWithdrawals,
-            'available_amount' => $availableAmount,
-        ];
+        $stats = $this->instructorWithdrawalStats((int) $instructor->id);
 
         return view('instructor.withdrawals.create', compact('stats'));
     }
@@ -103,20 +64,8 @@ class WithdrawalRequestController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        // حساب الماديات المتاحة
-        $totalEarned = AgreementPayment::where('instructor_id', $instructor->id)
-            ->where('status', AgreementPayment::STATUS_PAID)
-            ->sum('amount');
-        
-        $totalWithdrawn = WithdrawalRequest::where('instructor_id', $instructor->id)
-            ->whereIn('status', [WithdrawalRequest::STATUS_COMPLETED, WithdrawalRequest::STATUS_PROCESSING])
-            ->sum('amount');
-        
-        $pendingWithdrawals = WithdrawalRequest::where('instructor_id', $instructor->id)
-            ->whereIn('status', [WithdrawalRequest::STATUS_PENDING, WithdrawalRequest::STATUS_APPROVED])
-            ->sum('amount');
-
-        $availableAmount = max(0, $totalEarned - $totalWithdrawn - $pendingWithdrawals);
+        $stats = $this->instructorWithdrawalStats((int) $instructor->id);
+        $availableAmount = $stats['available_amount'];
 
         if ($request->amount > $availableAmount) {
             return redirect()->back()
@@ -166,5 +115,37 @@ class WithdrawalRequestController extends Controller
 
         return redirect()->route('instructor.withdrawals.index')
             ->with('success', 'تم إلغاء طلب السحب بنجاح');
+    }
+
+    /**
+     * @return array{total_earned: float|int, pending_approved: float|int, total_withdrawn: float|int, pending_withdrawals: float|int, available_amount: float|int}
+     */
+    private function instructorWithdrawalStats(int $instructorId): array
+    {
+        $pendingApproved = AgreementPayment::where('instructor_id', $instructorId)
+            ->where('status', AgreementPayment::STATUS_APPROVED)
+            ->sum('amount');
+
+        $totalEarned = AgreementPayment::where('instructor_id', $instructorId)
+            ->whereIn('status', [AgreementPayment::STATUS_APPROVED, AgreementPayment::STATUS_PAID])
+            ->sum('amount');
+
+        $totalWithdrawn = WithdrawalRequest::where('instructor_id', $instructorId)
+            ->whereIn('status', [WithdrawalRequest::STATUS_COMPLETED, WithdrawalRequest::STATUS_PROCESSING])
+            ->sum('amount');
+
+        $pendingWithdrawals = WithdrawalRequest::where('instructor_id', $instructorId)
+            ->whereIn('status', [WithdrawalRequest::STATUS_PENDING, WithdrawalRequest::STATUS_APPROVED])
+            ->sum('amount');
+
+        $availableAmount = $totalEarned - $totalWithdrawn - $pendingWithdrawals;
+
+        return [
+            'total_earned' => $totalEarned,
+            'pending_approved' => $pendingApproved,
+            'total_withdrawn' => $totalWithdrawn,
+            'pending_withdrawals' => $pendingWithdrawals,
+            'available_amount' => max(0, $availableAmount),
+        ];
     }
 }

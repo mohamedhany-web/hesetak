@@ -8,12 +8,13 @@
     $isRtl = $locale === 'ar';
     $entitlements = $entitlements ?? collect();
     $totals = $totals ?? ['individual' => 0, 'collective' => 0, 'private' => 0, 'global' => 0];
-    $packages = $packages ?? collect();
     $totalLeft = (int) ($totals['individual'] + $totals['collective'] + $totals['private'] + $totals['global']);
     $tones = ['blue', 'pink', 'orange', 'purple'];
-    $rechargeUrl = Route::has('public.service-packages.index')
-        ? route('public.service-packages.index')
-        : route('dashboard');
+    $rechargeUrl = Route::has('student.suggested-packages.index')
+        ? route('student.suggested-packages.index')
+        : (Route::has('public.service-packages.index')
+            ? route('public.service-packages.index')
+            : route('dashboard'));
     $bookUrl = Route::has('student.learn.index')
         ? route('student.learn.index')
         : (Route::has('public.groups') ? route('public.groups') : route('dashboard'));
@@ -162,55 +163,6 @@
     </div>
 @endif
 
-@if($packages->isNotEmpty())
-    <section class="st-pkg-section" aria-label="{{ __('student_timeline.suggested_packages') }}">
-        <div class="st-msg-intro">
-            <div>
-                <h2>{{ __('student_timeline.suggested_packages') }}</h2>
-                <p>{{ __('student_timeline.suggested_packages_hint') }}</p>
-            </div>
-            <a href="{{ $rechargeUrl }}" class="st-see">{{ __('student_timeline.see_all') }}</a>
-        </div>
-        <div class="st-pkg-grid">
-            @foreach($packages as $package)
-                @php
-                    $perks = is_array($package->features) ? $package->features : [];
-                    $hoursLabel = $package->units_count
-                        ? ($isRtl ? $package->units_count.' حصة' : $package->units_count.' sessions')
-                        : null;
-                @endphp
-                <a href="{{ route('public.service-packages.checkout', $package) }}" class="st-pkg-card {{ $package->is_featured ? 'is-featured' : '' }}">
-                    @if(!empty($package->badge))
-                        <span class="st-pkg-card__badge">{{ $package->badge }}</span>
-                    @endif
-                    <h3>{{ $package->name }}</h3>
-                    @if($hoursLabel)
-                        <p class="st-pkg-card__meta">{{ $hoursLabel }} · {{ $package->sessionMinutes() }} {{ __('student_timeline.minutes') }}</p>
-                    @else
-                        <p class="st-pkg-card__meta">{{ $package->sessionMinutes() }} {{ __('student_timeline.minutes') }}</p>
-                    @endif
-                    @if(!empty($package->tagline))
-                        <p class="st-pkg-card__valid">{{ $package->tagline }}</p>
-                    @else
-                        <p class="st-pkg-card__valid">{{ __('student_timeline.valid_for') }} {{ $package->validityLabel() }}</p>
-                    @endif
-                    <p class="st-pkg-card__price">{{ $package->formattedPrice() }}</p>
-                    @if($package->formattedOriginalPrice())
-                        <p class="st-pkg-card__old">{{ $package->formattedOriginalPrice() }}</p>
-                    @endif
-                    <p class="st-pkg-card__unit">{{ $package->formattedPricePerUnit() }} / {{ __('student_timeline.session_unit') }}</p>
-                    @if(count($perks) > 0)
-                        <ul class="st-pkg-card__perks">
-                            @foreach(array_slice($perks, 0, 4) as $perk)
-                                <li>{{ is_string($perk) ? $perk : (string) $perk }}</li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </a>
-            @endforeach
-        </div>
-    </section>
-@endif
 @endsection
 
 @section('events')

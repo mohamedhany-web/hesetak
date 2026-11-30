@@ -168,6 +168,12 @@ trait BuildsFeatureSchema
             $table->foreignId('user_id')->nullable();
             $table->timestamp('activated_at')->nullable();
             $table->foreignId('activated_by')->nullable();
+            $table->string('email_otp_hash')->nullable();
+            $table->timestamp('email_otp_expires_at')->nullable();
+            $table->string('phone_otp_hash')->nullable();
+            $table->timestamp('phone_otp_expires_at')->nullable();
+            $table->timestamp('email_otp_verified_at')->nullable();
+            $table->timestamp('phone_otp_verified_at')->nullable();
             $table->timestamps();
         });
 

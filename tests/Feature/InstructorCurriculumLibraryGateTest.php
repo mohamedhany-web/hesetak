@@ -207,12 +207,12 @@ class InstructorCurriculumLibraryGateTest extends TestCase
             'user_id' => $newbie->id,
             'status' => InstructorProfile::STATUS_DRAFT,
         ]);
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $newbie->id,
             'full_name' => $newbie->name,
             'email' => $newbie->email,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $this->assertFalse($newbie->fresh()->isAcademyWorkingInstructor());
 
@@ -321,12 +321,12 @@ class InstructorCurriculumLibraryGateTest extends TestCase
             'user_id' => $newbie->id,
             'status' => InstructorProfile::STATUS_DRAFT,
         ]);
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $newbie->id,
             'full_name' => $newbie->name,
             'email' => $newbie->email,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $item = CurriculumLibraryItem::query()->create([
             'title' => 'منهج مغلق',

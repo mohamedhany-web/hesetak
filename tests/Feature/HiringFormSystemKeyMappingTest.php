@@ -55,13 +55,13 @@ class HiringFormSystemKeyMappingTest extends TestCase
             ['status' => InstructorProfile::STATUS_DRAFT]
         );
 
-        $application = TutorApplication::create([
+        $application = TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $answers = [];
         $uploads = [];
@@ -180,13 +180,13 @@ class HiringFormSystemKeyMappingTest extends TestCase
             'password' => Hash::make('password'),
         ]);
 
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $answers = [];
         $uploads = [];
@@ -252,13 +252,13 @@ class HiringFormSystemKeyMappingTest extends TestCase
             'password' => Hash::make('password'),
         ]);
 
-        TutorApplication::create([
+        TutorApplication::create(array_merge([
             'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'status' => TutorApplication::STATUS_DRAFT,
-        ]);
+        ], TutorApplication::contactVerifiedDefaults()));
 
         $form = HiringFormService::publishedForm();
         $answers = [];

@@ -174,6 +174,39 @@
               </label>
             </div>
           </article>
+
+          <article class="mc-gift-panel">
+            <header class="mc-gift-panel__head">
+              <p class="mc-gift-panel__step">3</p>
+              <div>
+                <h2>{{ $isRtl ? 'بوابة الدفع' : 'Payment gateway' }}</h2>
+                <p>{{ $isRtl ? 'بيانات المستلم محفوظة في الخطوة السابقة. بعد التأكيد نفتح صفحة الدفع بالبوابة المتاحة.' : 'Recipient details stay saved above. After confirm we open checkout with the available gateway.' }}</p>
+              </div>
+            </header>
+            @php
+              $giftFawaterak = !empty($fawaterakEnabled);
+              $giftNeoleap = !empty($neoleapEnabled);
+              $giftOnline = !empty($onlineGatewayEnabled) || $giftFawaterak || $giftNeoleap;
+            @endphp
+            @if($giftOnline)
+              <div class="mc-gift-fields" style="display:grid;gap:.65rem">
+                @if($giftFawaterak)
+                  <label class="mc-field" style="flex-direction:row;align-items:center;gap:.65rem">
+                    <input type="radio" name="preferred_gateway" value="fawaterak" @checked(old('preferred_gateway', 'fawaterak') === 'fawaterak')>
+                    <span>{{ $isRtl ? 'فواتيرك / بطاقة' : 'Fawaterak / card' }}</span>
+                  </label>
+                @endif
+                @if($giftNeoleap)
+                  <label class="mc-field" style="flex-direction:row;align-items:center;gap:.65rem">
+                    <input type="radio" name="preferred_gateway" value="neoleap" @checked(old('preferred_gateway', $giftFawaterak ? '' : 'neoleap') === 'neoleap')>
+                    <span>NeoLeap</span>
+                  </label>
+                @endif
+              </div>
+            @else
+              <p class="mc-gift-login-hint">{{ $isRtl ? 'بوابة الدفع غير مفعّلة حالياً. تواصل مع الدعم.' : 'Payment gateway is unavailable. Contact support.' }}</p>
+            @endif
+          </article>
           @endauth
 
           <div class="mc-gift-actions">

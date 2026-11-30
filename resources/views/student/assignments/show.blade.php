@@ -121,25 +121,29 @@
                     </div>
                 </div>
                 <ul class="st-asg-files">
-                    @foreach($instrFiles as $att)
+                    @foreach($instrFiles as $fileIndex => $att)
                         @php
                             $p = is_array($att) ? ($att['path'] ?? '') : '';
-                            $url = $p ? (\App\Services\AssignmentFileStorage::publicUrl($p)) : null;
+                            $publicUrl = $p ? (\App\Services\AssignmentFileStorage::publicUrl($p)) : null;
+                            $downloadUrl = Route::has('student.assignments.resource')
+                                ? route('student.assignments.resource', [$assignment, $fileIndex])
+                                : null;
+                            $href = $publicUrl ?? $downloadUrl ?? '#';
                             $label = is_array($att) ? ($att['original_name'] ?? basename($p)) : '';
                             $mime = is_array($att) ? ($att['mime'] ?? '') : '';
                             $isImg = $mime && str_starts_with((string) $mime, 'image/');
                         @endphp
-                        @if($url)
+                        @if($p !== '' || $label !== '')
                             <li class="st-asg-file">
-                                @if($isImg)
-                                    <a href="{{ $url }}" target="_blank" rel="noopener" class="st-asg-file__preview">
-                                        <img src="{{ $url }}" alt="{{ $label }}">
+                                @if($isImg && $publicUrl)
+                                    <a href="{{ $href }}" target="_blank" rel="noopener" class="st-asg-file__preview">
+                                        <img src="{{ $publicUrl }}" alt="{{ $label }}">
                                     </a>
                                 @else
                                     <span class="st-asg-file__icon" aria-hidden="true"><i class="fas fa-paperclip"></i></span>
                                 @endif
                                 <div class="st-asg-file__copy">
-                                    <a href="{{ $url }}" target="_blank" rel="noopener">{{ $label }}</a>
+                                    <a href="{{ $href }}" @if($publicUrl) target="_blank" rel="noopener" @endif>{{ $label }}</a>
                                 </div>
                             </li>
                         @endif

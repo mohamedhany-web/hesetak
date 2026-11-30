@@ -15,6 +15,7 @@ class EmployeeAgreement extends Model
         'title',
         'description',
         'salary',
+        'salary_currency',
         'start_date',
         'end_date',
         'status',

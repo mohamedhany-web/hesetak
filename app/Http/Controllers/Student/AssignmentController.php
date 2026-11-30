@@ -177,6 +177,33 @@ class AssignmentController extends Controller
     }
 
     /**
+     * تحميل مرفق مورد الواجب (ملفات المعلم) عند عدم توفر رابط عام.
+     */
+    public function downloadResource(Assignment $assignment, int $index)
+    {
+        $actor = Auth::user();
+        $user = class_exists(ActiveChildContext::class)
+            ? ActiveChildContext::resolve($actor, request())
+            : $actor;
+
+        if (! $this->assignmentAllowsStudentAccess($assignment, $user)) {
+            abort(403, 'غير مصرح لك بالوصول لهذا الواجب');
+        }
+
+        $files = is_array($assignment->resource_attachments) ? $assignment->resource_attachments : [];
+        if (! array_key_exists($index, $files) || ! is_array($files[$index])) {
+            abort(404);
+        }
+
+        $response = AssignmentFileStorage::streamDownload($files[$index]);
+        if (! $response) {
+            abort(404, 'الملف غير موجود على التخزين.');
+        }
+
+        return $response;
+    }
+
+    /**
      * رفع مباشر من المتصفح إلى Cloudflare R2 / S3 (روابط موقّعة).
      */
     public function presignSubmissionUpload(Request $request, Assignment $assignment)

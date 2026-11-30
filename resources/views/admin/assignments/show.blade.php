@@ -98,6 +98,32 @@
                 @endif
             </article>
 
+            @php
+                $resourceAttachments = is_array($assignment->resource_attachments) ? $assignment->resource_attachments : [];
+            @endphp
+            @if(count($resourceAttachments) > 0)
+                <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft">
+                    <h3 class="text-sm font-semibold text-ink">ملفات مرفقة مع الواجب</h3>
+                    <ul class="mt-4 space-y-2">
+                        @foreach($resourceAttachments as $resIndex => $att)
+                            @php
+                                $p = is_array($att) ? ($att['path'] ?? '') : '';
+                                $label = is_array($att) ? ($att['original_name'] ?? basename($p)) : '';
+                                $publicUrl = $p ? \App\Services\AssignmentFileStorage::publicUrl($p) : null;
+                                $downloadUrl = Route::has('admin.assignments.resource')
+                                    ? route('admin.assignments.resource', [$assignment, $resIndex])
+                                    : null;
+                                $href = $publicUrl ?? $downloadUrl ?? '#';
+                            @endphp
+                            <li class="flex items-center gap-2 text-sm">
+                                <i class="fas fa-paperclip text-muted text-xs" aria-hidden="true"></i>
+                                <a href="{{ $href }}" @if($publicUrl) target="_blank" rel="noopener" @endif class="font-medium text-accent hover:underline">{{ $label }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </article>
+            @endif
+
             <article class="overflow-hidden rounded-2xl border border-line bg-surface shadow-soft">
                 <div class="border-b border-line px-5 py-4">
                     <h3 class="text-sm font-semibold text-ink">آخر التسليمات</h3>
