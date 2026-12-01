@@ -154,6 +154,8 @@ class TutorApplyFlowTest extends TestCase
                 'experience' => "خبرة 5 سنوات\nتحفيظ",
                 'education' => 'إجازة',
                 'years_experience' => 5,
+                'expected_salary' => 5000,
+                'expected_salary_currency' => 'SAR',
                 'gender' => 'male',
                 'intro_video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
                 default => 'اختبار',

@@ -92,6 +92,8 @@ class HiringFormField extends Model
             'experience' => 'الخبرات',
             'education' => 'المؤهل',
             'years_experience' => 'سنوات الخبرة',
+            'expected_salary' => 'الراتب المتوقع',
+            'expected_salary_currency' => 'عملة الراتب المتوقع',
             'photo' => 'الصورة الشخصية',
             'id_document' => 'الهوية / الجواز',
             'certificate' => 'الشهادة',

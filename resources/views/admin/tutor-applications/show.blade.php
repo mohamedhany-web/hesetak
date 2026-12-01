@@ -95,6 +95,27 @@
                     </div>
                 </div>
 
+                @php
+                    $utmPresent = collect([
+                        'utm_source' => 'المصدر (source)',
+                        'utm_medium' => 'الوسيط (medium)',
+                        'utm_campaign' => 'الحملة (campaign)',
+                        'utm_term' => 'المصطلح (term)',
+                        'utm_content' => 'المحتوى (content)',
+                    ])->filter(fn ($label, $key) => filled($application->{$key}));
+                @endphp
+                @if($utmPresent->isNotEmpty())
+                    <h4 class="mt-5 border-t border-line pt-4 text-sm font-semibold text-ink">تتبع UTM (التسويق)</h4>
+                    <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                        @foreach($utmPresent as $key => $label)
+                            <div>
+                                <dt class="text-xs text-muted">{{ $label }}</dt>
+                                <dd class="font-medium text-ink" dir="ltr">{{ $application->{$key} }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                @endif
+
                 <h4 class="mt-5 border-t border-line pt-4 text-sm font-semibold text-ink">البيانات الشخصية</h4>
                 <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                     @foreach([
@@ -105,6 +126,9 @@
                         ['الدولة / المدينة', $application->city ?: '—', false],
                         ['المؤهل', $application->education ?: '—', false],
                         ['سنوات الخبرة', $application->years_experience ?? '—', false],
+                        ['الراتب المتوقع', $application->expected_salary !== null
+                            ? number_format((float) $application->expected_salary, 2).' '.($application->expected_salary_currency ?: '')
+                            : '—', false],
                         ['راجع بواسطة', $application->reviewedByUser->name ?? '—', false],
                     ] as [$label, $value, $ltr])
                         <div class="rounded-xl border border-line bg-canvas px-3 py-2">
@@ -353,6 +377,54 @@
                 </article>
             @endif
 
+            <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft space-y-3">
+                <h3 class="text-base font-semibold text-ink">حظر التقديم (بريد / جوال)</h3>
+                <p class="text-xs text-muted">يمنع إنشاء حساب جديد أو إكمال الطلب بنفس البريد أو الجوال. فك الحظر يتطلب موافقة أدمن وتوظيف.</p>
+                <a href="{{ route('admin.tutor-hiring-banlist.index') }}" class="text-xs font-semibold text-accent">عرض كل الحظر النشط</a>
+
+                @foreach(($activeBans ?? collect()) as $ban)
+                    <div class="rounded-xl border border-danger/20 bg-canvas px-3 py-2 text-sm">
+                        <p class="font-semibold text-danger">حظر نشط · {{ $ban->typeLabel() }}
+                            @if($ban->blocked_until)
+                                <span class="text-muted font-normal" dir="ltr">حتى {{ $ban->blocked_until->format('Y-m-d') }}</span>
+                            @endif
+                        </p>
+                        @if($ban->reason)
+                            <p class="mt-1 text-xs text-muted">{{ $ban->reason }}</p>
+                        @endif
+                        <p class="mt-2 text-xs">موافقة أدمن: {{ $ban->unblock_admin_id ? ($ban->unblockAdminUser->name ?? '✓') : 'معلّقة' }}
+                            · موافقة توظيف: {{ $ban->unblock_hr_id ? ($ban->unblockHrUser->name ?? '✓') : 'معلّقة' }}</p>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @if(($canAdminUnblock ?? false) && ! $ban->unblock_admin_id)
+                                <form method="POST" action="{{ route('admin.tutor-hiring-banlist.unblock-admin', $ban) }}">
+                                    @csrf
+                                    <button class="btn-press rounded-lg border border-line px-3 py-1 text-xs font-semibold">موافقة Admin على فك الحظر</button>
+                                </form>
+                            @endif
+                            @if(($canHrUnblock ?? false) && ! $ban->unblock_hr_id)
+                                <form method="POST" action="{{ route('admin.tutor-hiring-banlist.unblock-hr', $ban) }}">
+                                    @csrf
+                                    <button class="btn-press rounded-lg border border-line px-3 py-1 text-xs font-semibold">موافقة التوظيف على فك الحظر</button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+
+                <form method="POST" action="{{ route('admin.tutor-applications.hiring-ban', $application) }}" class="space-y-2 border-t border-line pt-3">
+                    @csrf
+                    <input type="hidden" name="email" value="{{ $application->email }}">
+                    <input type="hidden" name="phone" value="{{ $application->phone }}">
+                    <select name="type" class="{{ $fieldClass }}" required>
+                        <option value="temporary">حظر مؤقت</option>
+                        <option value="permanent">حظر دائم</option>
+                    </select>
+                    <input type="number" name="temporary_days" min="1" max="3650" value="30" class="{{ $fieldClass }}" placeholder="أيام الحظر (للمؤقت)">
+                    <textarea name="reason" rows="2" class="{{ $fieldClass }}" placeholder="سبب الحظر (اختياري)"></textarea>
+                    <button class="btn-press w-full rounded-xl bg-danger py-2.5 text-sm font-semibold text-white">تسجيل حظر على هذا المتقدم</button>
+                </form>
+            </article>
+
             @if(in_array($application->status, ['interview_passed', 'contract_pending'], true)
                 || ((!($settings['require_interview'] ?? true)) && $application->status === 'pending'))
                 <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft space-y-3">
@@ -409,7 +481,7 @@
             @endif
 
             @unless($application->isActivated())
-                <form method="POST" action="{{ route('admin.tutor-applications.destroy', $application) }}" onsubmit="return confirm('حذف هذا الطلب نهائياً؟')">
+                <form method="POST" action="{{ route('admin.tutor-applications.destroy', $application) }}" onsubmit="return confirm('أرشفة هذا الطلب؟ (للحذف النهائي استخدم force=1 من مسؤول النظام)')">
                     @csrf
                     @method('DELETE')
                     <button class="btn-press w-full rounded-xl border border-danger/30 py-2.5 text-sm font-semibold text-danger hover:bg-danger hover:text-white">حذف الطلب</button>

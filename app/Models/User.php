@@ -742,7 +742,27 @@ class User extends Authenticatable
      */
     public function scopeExcludeDemoPlaceholders($query)
     {
-        return $query->whereRaw('LOWER(TRIM(COALESCE(name, ""))) NOT IN (?, ?)', ['test', 'اختبار']);
+        return $query
+            ->whereRaw('LOWER(TRIM(COALESCE(name, ""))) NOT IN (?, ?)', ['test', 'اختبار'])
+            ->whereRaw('LOWER(COALESCE(name, "")) NOT LIKE ?', ['%demo%'])
+            ->where(function ($q) {
+                $q->whereNull('email')
+                    ->orWhere(function ($eq) {
+                        $eq->whereRaw('LOWER(email) NOT LIKE ?', ['%test%@%'])
+                            ->whereRaw('LOWER(email) NOT LIKE ?', ['%demo%@%'])
+                            ->where('email', 'not like', 'test@%');
+                    });
+            })
+            ->where(function ($q) {
+                $q->where('is_active', true)
+                    ->orWhere(function ($inactive) {
+                        $inactive->where('is_active', false)
+                            ->whereNotNull('email')
+                            ->whereRaw('LOWER(email) NOT LIKE ?', ['%test%@%'])
+                            ->whereRaw('LOWER(email) NOT LIKE ?', ['%demo%@%'])
+                            ->where('email', 'not like', 'test@%');
+                    });
+            });
     }
 
     /**

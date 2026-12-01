@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\StorageFileController;
+use App\Models\ActivityLog;
 use App\Models\InstructorAgreement;
 use App\Models\TutorApplication;
 use App\Models\TutorHiringSetting;
@@ -13,6 +14,8 @@ use App\Services\TeacherSpecialtyMatcher;
 use App\Services\TutorApplicationActivationService;
 use App\Services\TutorApplicationStorage;
 use App\Services\TutorContractService;
+use App\Models\TutorHiringBan;
+use App\Services\TutorHiringBanlistService;
 use App\Services\TutorInterviewBookingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -204,6 +207,23 @@ class TutorApplicationController extends Controller
         $settings = TutorHiringSetting::allMapped();
         $billingLabels = InstructorAgreement::billingTypeLabels();
 
+        $authUser = auth()->user();
+        $activeBans = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('tutor_hiring_banlist')) {
+            $activeBans = TutorHiringBan::query()
+                ->active()
+                ->where(function ($q) use ($tutorApplication) {
+                    if (filled($tutorApplication->email)) {
+                        $q->orWhere('email', strtolower(trim($tutorApplication->email)));
+                    }
+                    if (filled($tutorApplication->phone)) {
+                        $q->orWhere('phone', trim($tutorApplication->phone));
+                    }
+                })
+                ->with(['unblockAdminUser:id,name', 'unblockHrUser:id,name'])
+                ->get();
+        }
+
         return view('admin.tutor-applications.show', [
             'application' => $tutorApplication,
             'applyUrl' => $applyUrl,
@@ -213,6 +233,13 @@ class TutorApplicationController extends Controller
             'specialty' => $specialty,
             'settings' => $settings,
             'billingLabels' => $billingLabels,
+            'activeBans' => $activeBans,
+            'canAdminUnblock' => $authUser
+                ? TutorHiringBanlistService::actorCanApproveAdminUnblock($authUser)
+                : false,
+            'canHrUnblock' => $authUser
+                ? TutorHiringBanlistService::actorCanApproveHrUnblock($authUser)
+                : false,
         ]);
     }
 
@@ -236,11 +263,21 @@ class TutorApplicationController extends Controller
 
     public function inviteInterview(TutorApplication $tutorApplication, TutorInterviewBookingService $booking): RedirectResponse
     {
+        $oldStatus = $tutorApplication->status;
+
         try {
             $booking->inviteToInterview($tutorApplication, auth()->user());
         } catch (ValidationException $e) {
             return back()->withErrors($e->errors())->with('error', collect($e->errors())->flatten()->first());
         }
+
+        ActivityLog::logActivity(
+            'tutor_application_invite_interview',
+            $tutorApplication->fresh(),
+            ['status' => $oldStatus],
+            ['status' => $tutorApplication->fresh()->status],
+            'دعوة مرشح لاختيار موعد مقابلة'
+        );
 
         $pickUrl = route('tutor.interview.pick');
 
@@ -275,7 +312,16 @@ class TutorApplicationController extends Controller
 
     public function unblock(TutorApplication $tutorApplication, TutorInterviewBookingService $booking): RedirectResponse
     {
+        $oldStatus = $tutorApplication->status;
         $booking->unblock($tutorApplication, auth()->user());
+
+        ActivityLog::logActivity(
+            'tutor_application_unblock',
+            $tutorApplication->fresh(),
+            ['status' => $oldStatus],
+            ['status' => $tutorApplication->fresh()->status],
+            'فك حجب مرشح توظيف'
+        );
 
         return back()->with('success', 'تم فك الحجب وإعادة فتح اختيار الموعد.');
     }
@@ -294,11 +340,21 @@ class TutorApplicationController extends Controller
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
         ]);
 
+        $oldStatus = $tutorApplication->status;
+
         try {
             $agreement = $contracts->offer($tutorApplication, auth()->user(), $data);
         } catch (ValidationException $e) {
             return back()->withInput()->withErrors($e->errors())->with('error', collect($e->errors())->flatten()->first());
         }
+
+        ActivityLog::logActivity(
+            'tutor_application_offer_contract',
+            $tutorApplication->fresh(),
+            ['status' => $oldStatus],
+            ['status' => $tutorApplication->fresh()->status, 'agreement_id' => $agreement->id],
+            'إرسال عرض عقد توظيف'
+        );
 
         return back()->with('success', 'تم إرسال عرض العقد للتوقيع. الرابط: '.route('tutor.contract.sign', ['token' => $agreement->offer_token]));
     }
@@ -333,17 +389,29 @@ class TutorApplicationController extends Controller
             return back()->with('error', collect($e->errors())->flatten()->first());
         }
 
+        $oldStatus = $tutorApplication->status;
+
         $tutorApplication->update([
             'status' => TutorApplication::STATUS_APPROVED,
             'reviewed_at' => now(),
             'reviewed_by' => auth()->id(),
         ]);
 
+        ActivityLog::logActivity(
+            'tutor_application_approved',
+            $tutorApplication->fresh(),
+            ['status' => $oldStatus],
+            ['status' => TutorApplication::STATUS_APPROVED],
+            'قبول طلب توظيف معلم'
+        );
+
         return back()->with('success', 'تم قبول الطلب. يمكنك الآن تفعيل حساب المعلم.');
     }
 
     public function activate(Request $request, TutorApplication $tutorApplication): RedirectResponse
     {
+        $oldStatus = $tutorApplication->status;
+
         try {
             app(TutorContractService::class)->assertReadyForActivation($tutorApplication);
             $result = TutorApplicationActivationService::activate(
@@ -355,6 +423,14 @@ class TutorApplicationController extends Controller
         } catch (InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
         }
+
+        ActivityLog::logActivity(
+            'tutor_application_activated',
+            $tutorApplication->fresh(),
+            ['status' => $oldStatus],
+            ['status' => TutorApplication::STATUS_ACTIVATED, 'user_id' => $result['user']->id],
+            'تفعيل حساب معلم'
+        );
 
         return redirect()
             ->route('admin.tutor-applications.show', $tutorApplication)
@@ -373,6 +449,8 @@ class TutorApplicationController extends Controller
             'admin_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $oldStatus = $tutorApplication->status;
+
         $tutorApplication->update([
             'status' => TutorApplication::STATUS_REJECTED,
             'admin_notes' => $data['admin_notes'] ?? $tutorApplication->admin_notes,
@@ -380,24 +458,67 @@ class TutorApplicationController extends Controller
             'reviewed_by' => auth()->id(),
         ]);
 
+        ActivityLog::logActivity(
+            'tutor_application_rejected',
+            $tutorApplication->fresh(),
+            ['status' => $oldStatus],
+            ['status' => TutorApplication::STATUS_REJECTED],
+            'رفض طلب توظيف معلم'
+        );
+
         return back()->with('success', 'تم رفض الطلب.');
     }
 
-    public function destroy(TutorApplication $tutorApplication): RedirectResponse
+    public function destroy(Request $request, TutorApplication $tutorApplication): RedirectResponse
     {
         if ($tutorApplication->isActivated()) {
             return back()->with('error', 'لا تحذف طلباً مرتبطاً بحساب مفعّل. عطّل الحساب من إدارة المستخدمين إن لزم.');
         }
 
-        TutorApplicationStorage::delete($tutorApplication->photo_path);
-        TutorApplicationStorage::delete($tutorApplication->id_document_path);
-        TutorApplicationStorage::delete($tutorApplication->certificate_path);
-        TutorApplicationStorage::delete($tutorApplication->intro_video_path);
+        $force = $request->query('force') === '1';
+        $actor = $request->user();
+        $canForceDelete = $actor
+            && ($actor->isAdmin() || (string) $actor->role === 'admin');
+
+        $snapshot = [
+            'status' => $tutorApplication->status,
+            'email' => $tutorApplication->email,
+            'uuid' => $tutorApplication->uuid,
+        ];
+
+        if ($force && $canForceDelete) {
+            TutorApplicationStorage::delete($tutorApplication->photo_path);
+            TutorApplicationStorage::delete($tutorApplication->id_document_path);
+            TutorApplicationStorage::delete($tutorApplication->certificate_path);
+            TutorApplicationStorage::delete($tutorApplication->intro_video_path);
+
+            $tutorApplication->forceDelete();
+
+            ActivityLog::logActivity(
+                'tutor_application_force_deleted',
+                null,
+                $snapshot,
+                ['deleted' => true, 'hard' => true],
+                'حذف نهائي لطلب توظيف معلم'
+            );
+
+            return redirect()
+                ->route('admin.tutor-applications.index')
+                ->with('success', 'تم حذف الطلب نهائياً.');
+        }
 
         $tutorApplication->delete();
 
+        ActivityLog::logActivity(
+            'tutor_application_deleted',
+            null,
+            $snapshot,
+            ['deleted' => true, 'hard' => false],
+            'أرشفة (حذف لين) لطلب توظيف معلم'
+        );
+
         return redirect()
             ->route('admin.tutor-applications.index')
-            ->with('success', 'تم حذف الطلب.');
+            ->with('success', 'تم أرشفة الطلب (حذف لين).');
     }
 }

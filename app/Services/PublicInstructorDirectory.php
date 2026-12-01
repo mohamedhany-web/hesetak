@@ -26,7 +26,8 @@ final class PublicInstructorDirectory
             ->approved()
             ->whereHas('user', function ($query) {
                 $query->whereIn('role', ['instructor', 'teacher'])
-                    ->where('is_active', true);
+                    ->where('is_active', true)
+                    ->excludeDemoPlaceholders();
             });
     }
 

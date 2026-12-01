@@ -81,6 +81,8 @@
             : 'Required fields are marked *. Upload clear document files.' }}</p>
         </header>
 
+        <p id="tutorApplyAutosaveStatus" class="mc-ta-autosave" role="status" aria-live="polite" hidden></p>
+
         <form method="POST" action="{{ route('public.tutor.apply.profile.store') }}" enctype="multipart/form-data" class="mc-ta-form" id="tutorApplyProfileForm">
           @csrf
 
@@ -291,7 +293,65 @@
   form.addEventListener('submit', function () {
     try { localStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
   });
+
+  var autosaveUrl = @json(route('public.tutor.apply.profile.autosave'));
+  var csrf = document.querySelector('meta[name="csrf-token"]');
+  var csrfToken = csrf ? csrf.getAttribute('content') : '';
+  var autosaveStatus = document.getElementById('tutorApplyAutosaveStatus');
+  var autosaveBusy = false;
+
+  function buildAutosaveBody() {
+    var body = new FormData();
+    body.append('_token', csrfToken);
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name || el.disabled) return;
+      if (el.type === 'file' || el.type === 'password' || el.type === 'submit' || el.type === 'button') return;
+      if (el.type === 'checkbox') {
+        if (el.checked) body.append(el.name, el.value);
+        return;
+      }
+      if (el.type === 'radio') {
+        if (el.checked) body.append(el.name, el.value);
+        return;
+      }
+      body.append(el.name, el.value);
+    });
+    return body;
+  }
+
+  function flashAutosaveSaved() {
+    if (!autosaveStatus) return;
+    autosaveStatus.hidden = false;
+    autosaveStatus.textContent = @json($isRtl ? 'تم الحفظ' : 'Saved');
+    setTimeout(function () {
+      autosaveStatus.hidden = true;
+    }, 2500);
+  }
+
+  setInterval(function () {
+    if (autosaveBusy || document.hidden) return;
+    autosaveBusy = true;
+    fetch(autosaveUrl, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: buildAutosaveBody(),
+      credentials: 'same-origin'
+    }).then(function (res) {
+      if (res.ok) flashAutosaveSaved();
+    }).catch(function () { /* ignore */ }).finally(function () {
+      autosaveBusy = false;
+    });
+  }, 30000);
 })();
 </script>
+<style>
+  .mc-ta-autosave {
+    margin: 0 0 .75rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: #1E4E8C;
+    text-align: end;
+  }
+</style>
 </body>
 </html>

@@ -7,7 +7,7 @@ use App\Models\HiringFormField;
 use App\Models\InstructorProfile;
 use App\Models\TutorApplication;
 use App\Models\User;
-use App\Support\EgyptMobilePhone;
+use App\Support\InternationalPhone;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
@@ -43,6 +43,8 @@ class HiringFormService
             ['type' => HiringFormField::TYPE_LONG_TEXT, 'label' => 'الخبرات', 'required' => true, 'key' => 'experience'],
             ['type' => HiringFormField::TYPE_SHORT_TEXT, 'label' => 'المؤهل', 'required' => false, 'key' => 'education'],
             ['type' => HiringFormField::TYPE_NUMBER, 'label' => 'سنوات الخبرة', 'required' => false, 'key' => 'years_experience'],
+            ['type' => HiringFormField::TYPE_NUMBER, 'label' => 'الراتب المتوقع', 'required' => false, 'key' => 'expected_salary'],
+            ['type' => HiringFormField::TYPE_SELECT, 'label' => 'عملة الراتب المتوقع', 'required' => false, 'key' => 'expected_salary_currency', 'options' => ['SAR' => 'ريال سعودي', 'USD' => 'دولار أمريكي', 'EGP' => 'جنيه مصري']],
             ['type' => HiringFormField::TYPE_SECTION, 'label' => 'المستندات والفيديو', 'required' => false],
             ['type' => HiringFormField::TYPE_FILE, 'label' => 'الصورة الشخصية', 'required' => true, 'key' => 'photo', 'settings' => ['file_kind' => 'image']],
             ['type' => HiringFormField::TYPE_FILE, 'label' => 'البطاقة / جواز السفر', 'required' => true, 'key' => 'id_document', 'settings' => ['file_kind' => 'image_pdf']],
@@ -146,8 +148,9 @@ class HiringFormService
                         if ($value === null || $value === '') {
                             return;
                         }
-                        if (EgyptMobilePhone::normalize(is_string($value) ? $value : (string) $value) === null) {
-                            $fail(EgyptMobilePhone::MESSAGE);
+                        $raw = is_string($value) ? $value : (string) $value;
+                        if (InternationalPhone::normalize($raw) === null) {
+                            $fail(InternationalPhone::failMessage(InternationalPhone::detectCountryFromFullNumber($raw)));
                         }
                     },
                 ]),
@@ -272,10 +275,12 @@ class HiringFormService
         }
 
         if (! empty($mapped['phone'])) {
-            $phone = EgyptMobilePhone::normalize((string) $mapped['phone']);
+            $phone = InternationalPhone::normalize((string) $mapped['phone']);
             if ($phone === null) {
                 throw ValidationException::withMessages([
-                    'phone' => EgyptMobilePhone::MESSAGE,
+                    'phone' => InternationalPhone::failMessage(
+                        InternationalPhone::detectCountryFromFullNumber((string) $mapped['phone'])
+                    ),
                 ]);
             }
             $mapped['phone'] = $phone;
@@ -288,6 +293,14 @@ class HiringFormService
                     'phone' => 'رقم الجوال مسجّل مسبقاً.',
                 ]);
             }
+        }
+
+        $banEmail = TutorHiringBanlistService::normalizeEmail($mapped['email'] ?? $user->email ?? null);
+        $banPhone = TutorHiringBanlistService::normalizePhone($mapped['phone'] ?? $user->phone ?? null);
+        if ($ban = TutorHiringBanlistService::activeHit($banEmail, $banPhone)) {
+            throw ValidationException::withMessages([
+                'email' => $ban->blockMessage(),
+            ]);
         }
 
         return ['answers' => $answers, 'mapped' => $mapped];
@@ -313,6 +326,18 @@ class HiringFormService
 
         if (array_key_exists('years_experience', $mapped) && $mapped['years_experience'] !== '' && $mapped['years_experience'] !== null) {
             $payload['years_experience'] = (int) $mapped['years_experience'];
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('tutor_applications', 'expected_salary')
+            && array_key_exists('expected_salary', $mapped)
+            && $mapped['expected_salary'] !== ''
+            && $mapped['expected_salary'] !== null) {
+            $payload['expected_salary'] = $mapped['expected_salary'];
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('tutor_applications', 'expected_salary_currency')
+            && array_key_exists('expected_salary_currency', $mapped)
+            && filled($mapped['expected_salary_currency'])) {
+            $payload['expected_salary_currency'] = strtoupper((string) $mapped['expected_salary_currency']);
         }
 
         if (! empty($mapped['photo'])) {

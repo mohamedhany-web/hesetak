@@ -575,6 +575,9 @@ Route::get('/tutor/apply/profile', [\App\Http\Controllers\Public\TutorApplyContr
 Route::post('/tutor/apply/profile', [\App\Http\Controllers\Public\TutorApplyController::class, 'storeProfile'])
     ->middleware(['auth', 'role:instructor|teacher'])
     ->name('public.tutor.apply.profile.store');
+Route::post('/tutor/apply/profile/autosave', [\App\Http\Controllers\Public\TutorApplyController::class, 'autosaveProfile'])
+    ->middleware(['auth', 'role:instructor|teacher'])
+    ->name('public.tutor.apply.profile.autosave');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/tutor/interview', [\App\Http\Controllers\Public\TutorInterviewController::class, 'pick'])->name('tutor.interview.pick');
@@ -1673,6 +1676,14 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
         Route::post('/tutor-applications/{tutorApplication}/activate', [\App\Http\Controllers\Admin\TutorApplicationController::class, 'activate'])->name('tutor-applications.activate');
         Route::post('/tutor-applications/{tutorApplication}/reject', [\App\Http\Controllers\Admin\TutorApplicationController::class, 'reject'])->name('tutor-applications.reject');
         Route::delete('/tutor-applications/{tutorApplication}', [\App\Http\Controllers\Admin\TutorApplicationController::class, 'destroy'])->name('tutor-applications.destroy');
+
+        Route::get('/tutor-hiring-banlist', [\App\Http\Controllers\Admin\TutorHiringBanlistController::class, 'index'])->name('tutor-hiring-banlist.index');
+        Route::post('/tutor-applications/{tutorApplication}/hiring-ban', [\App\Http\Controllers\Admin\TutorHiringBanlistController::class, 'store'])
+            ->name('tutor-applications.hiring-ban');
+        Route::post('/tutor-hiring-banlist/{ban}/unblock-admin', [\App\Http\Controllers\Admin\TutorHiringBanlistController::class, 'approveAdminUnblock'])
+            ->name('tutor-hiring-banlist.unblock-admin');
+        Route::post('/tutor-hiring-banlist/{ban}/unblock-hr', [\App\Http\Controllers\Admin\TutorHiringBanlistController::class, 'approveHrUnblock'])
+            ->name('tutor-hiring-banlist.unblock-hr');
 
         // Legacy alias: older links used instructor-applications
         Route::redirect('/instructor-applications', '/admin/tutor-applications', 301);

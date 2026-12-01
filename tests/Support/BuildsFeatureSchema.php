@@ -149,6 +149,8 @@ trait BuildsFeatureSchema
             $table->text('experience')->nullable();
             $table->text('education')->nullable();
             $table->unsignedInteger('years_experience')->nullable();
+            $table->decimal('expected_salary', 12, 2)->nullable();
+            $table->string('expected_salary_currency', 3)->nullable();
             $table->string('photo_path')->nullable();
             $table->string('id_document_path')->nullable();
             $table->string('certificate_path')->nullable();
@@ -174,6 +176,12 @@ trait BuildsFeatureSchema
             $table->timestamp('phone_otp_expires_at')->nullable();
             $table->timestamp('email_otp_verified_at')->nullable();
             $table->timestamp('phone_otp_verified_at')->nullable();
+            $table->string('utm_source', 120)->nullable();
+            $table->string('utm_medium', 120)->nullable();
+            $table->string('utm_campaign', 120)->nullable();
+            $table->string('utm_term', 120)->nullable();
+            $table->string('utm_content', 120)->nullable();
+            $table->softDeletes();
             $table->timestamps();
         });
 
@@ -203,6 +211,21 @@ trait BuildsFeatureSchema
             $table->id();
             $table->string('key', 80)->unique();
             $table->text('value')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tutor_hiring_banlist', function (Blueprint $table) {
+            $table->id();
+            $table->string('email')->nullable()->index();
+            $table->string('phone', 40)->nullable()->index();
+            $table->string('type', 16);
+            $table->text('reason')->nullable();
+            $table->timestamp('blocked_until')->nullable();
+            $table->foreignId('created_by')->nullable();
+            $table->timestamp('unblocked_at')->nullable();
+            $table->foreignId('unblocked_by')->nullable();
+            $table->foreignId('unblock_admin_id')->nullable();
+            $table->foreignId('unblock_hr_id')->nullable();
             $table->timestamps();
         });
 

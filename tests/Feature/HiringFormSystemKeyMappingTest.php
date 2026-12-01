@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\HiringFormField;
 use App\Models\InstructorProfile;
 use App\Models\TutorApplication;
+use App\Models\TutorHiringSetting;
 use App\Models\User;
 use App\Services\HiringFormService;
 use App\Services\TutorApplicationStorage;
@@ -24,6 +25,11 @@ class HiringFormSystemKeyMappingTest extends TestCase
         $this->buildFeatureSchema();
         Storage::fake('public');
         config(['filesystems.public_media_disk' => 'public']);
+        TutorHiringSetting::putMany([
+            'require_specialty' => false,
+            'require_interview' => false,
+            'require_contract' => false,
+        ]);
     }
 
     public function test_default_form_covers_every_system_key(): void
@@ -99,6 +105,8 @@ class HiringFormSystemKeyMappingTest extends TestCase
                 'experience' => "خبرة مربوطة\nسطرين",
                 'education' => 'بكالوريوس',
                 'years_experience' => 7,
+                'expected_salary' => 8000,
+                'expected_salary_currency' => 'SAR',
                 'intro_video_url' => 'https://www.youtube.com/watch?v=mappedKeyTest',
                 default => 'قيمة-'.$key,
             };
@@ -110,6 +118,7 @@ class HiringFormSystemKeyMappingTest extends TestCase
             ->post(route('public.tutor.apply.profile.store'), [
                 'answers' => $answers,
                 'hiring_upload' => $uploads,
+                'availability' => $this->sampleWeeklyAvailability(),
             ])
             ->assertRedirect(route('public.tutor.apply.profile'))
             ->assertSessionHasNoErrors();
@@ -132,6 +141,8 @@ class HiringFormSystemKeyMappingTest extends TestCase
         $this->assertSame("خبرة مربوطة\nسطرين", $application->experience);
         $this->assertSame('بكالوريوس', $application->education);
         $this->assertSame(7, $application->years_experience);
+        $this->assertEquals(8000, (float) $application->expected_salary);
+        $this->assertSame('SAR', $application->expected_salary_currency);
         $this->assertSame('https://www.youtube.com/watch?v=mappedKeyTest', $application->intro_video_url);
 
         // File system keys stored on application columns
@@ -214,6 +225,8 @@ class HiringFormSystemKeyMappingTest extends TestCase
                 'experience' => 'خبرة',
                 'gender' => 'female',
                 'years_experience' => 2,
+                'expected_salary' => 3000,
+                'expected_salary_currency' => 'USD',
                 default => 'x',
             };
         }
@@ -222,6 +235,7 @@ class HiringFormSystemKeyMappingTest extends TestCase
             ->post(route('public.tutor.apply.profile.store'), [
                 'answers' => $answers,
                 'hiring_upload' => $uploads,
+                'availability' => $this->sampleWeeklyAvailability(),
             ])
             ->assertRedirect(route('public.tutor.apply.profile'))
             ->assertSessionHasNoErrors();
@@ -287,6 +301,8 @@ class HiringFormSystemKeyMappingTest extends TestCase
                 'city' => 'جدة',
                 'gender' => 'male',
                 'years_experience' => 3,
+                'expected_salary' => 4000,
+                'expected_salary_currency' => 'EGP',
                 'intro_video_url' => 'https://www.youtube.com/watch?v=abc',
                 default => 'y',
             };
@@ -296,7 +312,21 @@ class HiringFormSystemKeyMappingTest extends TestCase
             ->post(route('public.tutor.apply.profile.store'), [
                 'answers' => $answers,
                 'hiring_upload' => $uploads,
+                'availability' => $this->sampleWeeklyAvailability(),
             ])
             ->assertSessionHasErrors('phone');
+    }
+
+    /**
+     * @return array<int, list<string>>
+     */
+    private function sampleWeeklyAvailability(): array
+    {
+        return [
+            1 => ['09:00', '10:00', '11:00'],
+            2 => ['09:00', '10:00', '11:00'],
+            3 => ['09:00', '10:00', '11:00'],
+            4 => ['09:00', '10:00', '11:00'],
+        ];
     }
 }

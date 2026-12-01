@@ -229,6 +229,8 @@ class HiringFormBuilderTest extends TestCase
                 'experience' => "خبرة 5 سنوات\nتحفيظ",
                 'education' => 'إجازة',
                 'years_experience' => 5,
+                'expected_salary' => 5000,
+                'expected_salary_currency' => 'SAR',
                 'gender' => 'male',
                 'intro_video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
                 HiringFormField::TYPE_URL => 'https://example.com',
@@ -269,6 +271,12 @@ class HiringFormBuilderTest extends TestCase
             'teaching_subject_ids' => [$subject->id],
             'academic_year_ids' => [$year->id],
             'curriculum_types' => [$curriculumKey],
+            'availability' => [
+                1 => ['09:00', '10:00', '11:00'],
+                2 => ['09:00', '10:00', '11:00'],
+                3 => ['09:00', '10:00', '11:00'],
+                4 => ['09:00', '10:00', '11:00'],
+            ],
         ];
     }
 }

@@ -234,6 +234,11 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('admin.tutor-hiring-banlist.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.tutor-hiring-banlist.*') ? 'active' : '' }}">
+                            <i class="fas fa-user-slash"></i><span>حظر التقديم</span>
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('public.tutor.apply') }}" target="_blank" class="sidebar-sub-link">
                             <i class="fas fa-external-link-alt"></i><span>لينك التقديم</span>
                         </a>

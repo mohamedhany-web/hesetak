@@ -5,12 +5,15 @@ namespace App\Models;
 use App\Services\TutorApplicationStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class TutorApplication extends Model
 {
+    use SoftDeletes;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_PENDING = 'pending';
@@ -47,6 +50,8 @@ class TutorApplication extends Model
         'experience',
         'education',
         'years_experience',
+        'expected_salary',
+        'expected_salary_currency',
         'photo_path',
         'id_document_path',
         'certificate_path',
@@ -72,12 +77,18 @@ class TutorApplication extends Model
         'phone_otp_expires_at',
         'email_otp_verified_at',
         'phone_otp_verified_at',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_term',
+        'utm_content',
     ];
 
     protected function casts(): array
     {
         return [
             'years_experience' => 'integer',
+            'expected_salary' => 'decimal:2',
             'answers' => 'array',
             'teaching_subject_ids' => 'array',
             'academic_year_ids' => 'array',
@@ -192,11 +203,9 @@ class TutorApplication extends Model
     {
         return $query->activated()
             ->whereRaw('LOWER(TRIM(COALESCE(full_name, ""))) NOT IN (?, ?)', ['test', 'اختبار'])
+            ->whereRaw('LOWER(COALESCE(full_name, "")) NOT LIKE ?', ['%demo%'])
             ->whereHas('user', function ($uq) {
-                $uq->whereRaw('LOWER(TRIM(name)) NOT IN (?, ?)', ['test', 'اختبار'])
-                    ->where(function ($q) {
-                        $q->whereNull('email')->orWhere('email', 'not like', 'test@%');
-                    });
+                $uq->excludeDemoPlaceholders();
             });
     }
 

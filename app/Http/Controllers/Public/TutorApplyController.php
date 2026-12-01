@@ -3,18 +3,23 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\InstructorProfile;
 use App\Models\TutorApplication;
 use App\Models\User;
 use App\Services\HiringFormService;
 use App\Services\TutorApplicationOtpService;
 use App\Services\TutorApplicationStorage;
+use App\Services\TutorHiringBanlistService;
+use App\Support\InternationalPhone;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -33,6 +38,8 @@ class TutorApplyController extends Controller
             return redirect()->route('public.tutor.apply.profile');
         }
 
+        $this->captureUtmToSession($request);
+
         $phoneCountries = config('phone_countries.countries', []);
         $defaultCountry = collect($phoneCountries)->firstWhere('code', config('phone_countries.default_country', 'SA'))
             ?: collect($phoneCountries)->first();
@@ -45,6 +52,8 @@ class TutorApplyController extends Controller
         if ($request->user()?->isInstructor()) {
             return redirect()->route('public.tutor.apply.profile');
         }
+
+        $this->captureUtmToSession($request);
 
         $phoneCountries = config('phone_countries.countries', []);
         $defaultCountry = collect($phoneCountries)->firstWhere('code', config('phone_countries.default_country', 'SA'))
@@ -69,54 +78,34 @@ class TutorApplyController extends Controller
             'password.numbers' => 'كلمة المرور يجب أن تحتوي على رقم واحد على الأقل.',
         ]);
 
-        $country = collect($phoneCountries)->firstWhere('dial_code', $data['country_code']);
+        $country = InternationalPhone::countryByDialCode($data['country_code']);
         if (! $country || empty($country['validation']['regex'])) {
             return back()->withErrors(['country_code' => 'كود الدولة غير مدعوم.'])->withInput()
                 ->with(compact('phoneCountries', 'defaultCountry'));
         }
 
-        $nationalNumber = preg_replace('/\D/', '', $data['phone']) ?? '';
-        $nationalNumber = ltrim($nationalNumber, '0');
-        // مصر: الإبقاء على 1xxxxxxxxx بعد إزالة صفر المقدمة إن وُجد 01…
-        if (($country['code'] ?? '') === 'EG' && str_starts_with($nationalNumber, '1') === false) {
-            $raw = preg_replace('/\D/', '', $data['phone']) ?? '';
-            if (str_starts_with($raw, '01')) {
-                $nationalNumber = substr($raw, 1);
-            }
-        }
-
-        $rawDigits = preg_replace('/\D/', '', $data['phone']) ?? '';
-        if (strlen($nationalNumber) < 9) {
-            return back()->withErrors(['phone' => 'رقم الجوال قصير جداً.'])->withInput()
-                ->with(compact('phoneCountries', 'defaultCountry'));
-        }
-        if (($country['code'] ?? '') === 'EG') {
-            if (strlen($rawDigits) < 10) {
-                return back()->withErrors(['phone' => 'رقم الجوال المصري يجب أن يكون 11 رقماً (مثل 01012345678).'])->withInput()
-                    ->with(compact('phoneCountries', 'defaultCountry'));
-            }
-            if (strlen($nationalNumber) !== 10) {
-                return back()->withErrors(['phone' => 'رقم الجوال المصري غير صحيح. يجب 10 أرقام بعد كود الدولة (مثل 1012345678).'])->withInput()
-                    ->with(compact('phoneCountries', 'defaultCountry'));
-            }
-        }
-
-        if (! preg_match($country['validation']['regex'], $nationalNumber)) {
-            $example = $country['example'] ?? $country['placeholder'] ?? '';
-
-            return back()->withErrors(['phone' => 'رقم الجوال غير صحيح لهذه الدولة. مثال: '.$example])->withInput()
-                ->with(compact('phoneCountries', 'defaultCountry'));
-        }
-
-        $phone = ($country['dial_code'] ?? '').$nationalNumber;
-        if (User::where('phone', $phone)->exists()) {
-            return back()->withErrors(['phone' => 'رقم الجوال مسجّل مسبقاً.'])->withInput()
+        $phone = InternationalPhone::normalize($data['phone'], $country, $country['code'] ?? null, $data['country_code']);
+        if ($phone === null) {
+            return back()->withErrors(['phone' => InternationalPhone::failMessage($country)])->withInput()
                 ->with(compact('phoneCountries', 'defaultCountry'));
         }
 
         $email = strtolower(trim($data['email']));
 
-        $user = DB::transaction(function () use ($data, $email, $phone) {
+        if ($ban = TutorHiringBanlistService::activeHit($email, $phone)) {
+            return back()->withErrors([
+                'email' => $ban->blockMessage(),
+            ])->withInput()->with(compact('phoneCountries', 'defaultCountry'));
+        }
+
+        if (User::where('phone', $phone)->exists()) {
+            return back()->withErrors(['phone' => 'رقم الجوال مسجّل مسبقاً.'])->withInput()
+                ->with(compact('phoneCountries', 'defaultCountry'));
+        }
+
+        $utmPayload = $this->utmAttributesFromSession($request);
+
+        $user = DB::transaction(function () use ($data, $email, $phone, $utmPayload) {
             $user = User::create([
                 'name' => trim($data['full_name']),
                 'email' => $email,
@@ -126,13 +115,13 @@ class TutorApplyController extends Controller
                 'is_active' => true,
             ]);
 
-            TutorApplication::create([
+            TutorApplication::create(array_merge([
                 'user_id' => $user->id,
                 'full_name' => trim($data['full_name']),
                 'email' => $email,
                 'phone' => $phone,
                 'status' => TutorApplication::STATUS_DRAFT,
-            ]);
+            ], $utmPayload));
 
             InstructorProfile::firstOrCreate(
                 ['user_id' => $user->id],
@@ -387,6 +376,7 @@ class TutorApplyController extends Controller
         }
 
         $form = HiringFormService::publishedForm();
+        $statusBeforeSubmit = $application->status;
 
         try {
             $processed = HiringFormService::processSubmission($form, $request, $application, $user);
@@ -435,6 +425,14 @@ class TutorApplyController extends Controller
             if ($profile) {
                 \App\Services\TeacherSpecialtyMatcher::syncProfile($profile, $normalized);
             }
+
+            ActivityLog::logActivity(
+                'tutor_application_submitted',
+                $application->fresh(),
+                ['status' => $statusBeforeSubmit],
+                ['status' => TutorApplication::STATUS_PENDING],
+                'تقديم ملف معلم للمراجعة'
+            );
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -458,6 +456,124 @@ class TutorApplyController extends Controller
             ->with('success', app()->getLocale() === 'ar'
                 ? 'تم إرسال بياناتك للمراجعة. لن تُفتح لوحة المعلم إلا بعد تفعيل الإدارة.'
                 : 'Your details were submitted for review. The instructor dashboard opens only after admin activation.');
+    }
+
+    /**
+     * حفظ تلقائي لمسودة الإجابات (دون إرسال للمراجعة).
+     */
+    public function autosaveProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->isInstructor(), 403);
+
+        $application = TutorApplication::query()
+            ->where('user_id', $user->id)
+            ->orderByDesc('id')
+            ->firstOrFail();
+
+        if (! in_array($application->status, [
+            TutorApplication::STATUS_DRAFT,
+            TutorApplication::STATUS_REJECTED,
+        ], true)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'لا يمكن الحفظ التلقائي بعد إرسال الطلب.',
+            ], 422);
+        }
+
+        $request->validate([
+            'answers' => ['nullable', 'array'],
+            'availability' => ['nullable', 'array'],
+            'teaching_subject_ids' => ['nullable', 'array'],
+            'teaching_subject_ids.*' => ['integer'],
+            'academic_year_ids' => ['nullable', 'array'],
+            'academic_year_ids.*' => ['integer'],
+            'academic_grade_ids' => ['nullable', 'array'],
+            'academic_grade_ids.*' => ['integer'],
+            'curriculum_types' => ['nullable', 'array'],
+            'curriculum_types.*' => ['string', 'max:80'],
+        ]);
+
+        $incomingAnswers = $request->input('answers', []);
+        if (is_string($incomingAnswers)) {
+            $decoded = json_decode($incomingAnswers, true);
+            $incomingAnswers = is_array($decoded) ? $decoded : [];
+        }
+
+        $existingAnswers = (array) ($application->answers ?? []);
+        $mergedAnswers = array_replace_recursive($existingAnswers, $incomingAnswers);
+
+        if ($request->has('availability')) {
+            $mergedAnswers['weekly_availability'] = $request->input('availability', []);
+        }
+
+        $updates = ['answers' => $mergedAnswers];
+
+        if ($request->has('teaching_subject_ids')) {
+            $updates['teaching_subject_ids'] = array_values(array_filter(array_map(
+                'intval',
+                (array) $request->input('teaching_subject_ids', [])
+            )));
+        }
+        if ($request->has('academic_year_ids')) {
+            $updates['academic_year_ids'] = array_values(array_filter(array_map(
+                'intval',
+                (array) $request->input('academic_year_ids', [])
+            )));
+        }
+        if ($request->has('academic_grade_ids')) {
+            $updates['academic_grade_ids'] = array_values(array_filter(array_map(
+                'intval',
+                (array) $request->input('academic_grade_ids', [])
+            )));
+        }
+        if ($request->has('curriculum_types')) {
+            $updates['curriculum_types'] = array_values(array_filter(array_map(
+                'strval',
+                (array) $request->input('curriculum_types', [])
+            )));
+        }
+
+        $application->forceFill($updates)->save();
+
+        return response()->json(['ok' => true, 'saved_at' => now()->toIso8601String()]);
+    }
+
+    private function captureUtmToSession(Request $request): void
+    {
+        $keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+        $utm = [];
+        foreach ($keys as $key) {
+            $value = $request->query($key, $request->input($key));
+            if (filled($value)) {
+                $utm[$key] = Str::limit(trim((string) $value), 120, '');
+            }
+        }
+
+        if ($utm === []) {
+            return;
+        }
+
+        $request->session()->put(
+            'tutor_apply_utm',
+            array_merge((array) $request->session()->get('tutor_apply_utm', []), $utm)
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function utmAttributesFromSession(Request $request): array
+    {
+        $sessionUtm = (array) $request->session()->pull('tutor_apply_utm', []);
+        $attributes = [];
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as $key) {
+            if (! empty($sessionUtm[$key])) {
+                $attributes[$key] = Str::limit(trim((string) $sessionUtm[$key]), 120, '');
+            }
+        }
+
+        return $attributes;
     }
 
     private static function tutorPasswordRule(): Password
