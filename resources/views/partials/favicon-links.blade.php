@@ -1,6 +1,6 @@
 {{-- أيقونة التبويب: شعار لوحة التحكم إن وُجد، وإلا شعار حصتك --}}
 @php
-    $brandIcon = \App\Services\AdminPanelBranding::logoPublicUrl();
+    $brandIcon = \App\Services\SeoAssets::brandLogoUrl();
     $defaultIcon = public_img_url('brand/hesetak-favicon-32.png');
     $appleIcon = public_img_url('brand/hesetak-apple-touch.png');
 @endphp

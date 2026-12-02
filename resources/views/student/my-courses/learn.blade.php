@@ -863,10 +863,8 @@ function courseFocusMode() {
                 const m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
                 if (m && m[1]) html = '<iframe src="https://drive.google.com/file/d/' + m[1] + '/preview" width="100%" height="100%" frameborder="0" allow="autoplay" style="border-radius: 0.75rem;"></iframe>';
             } else if (platform === 'direct') {
-                if (/\.(mp4|webm|ogg|avi|mov)(\?.*)?$/i.test(u)) {
-                    const esc = u.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-                    html = '<video controls width="100%" height="100%" style="max-height: 100%; border-radius: 0.75rem;" class="w-full h-full"><source src="' + esc + '" type="video/mp4">متصفحك لا يدعم تشغيل الفيديو.</video>';
-                }
+                const esc = u.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                html = '<video controls width="100%" height="100%" style="max-height: 100%; border-radius: 0.75rem;" class="w-full h-full"><source src="' + esc + '" type="video/mp4">متصفحك لا يدعم تشغيل الفيديو.</video>';
             } else if (platform === 'bunny') {
                 const m = u.match(/mediadelivery\.net\/embed\/(\d+)\/([a-zA-Z0-9_-]+)/);
                 if (m && m[1] && m[2]) {

@@ -62,15 +62,17 @@ class SecurityService
      */
     public function detectXSS(string $input): bool
     {
+        // لا نستخدم /on\w+=/ العام — يرفض روابط شرعية مثل ?only=1 أو ?online=1
         $xssPatterns = [
             '/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/i',
             '/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/i',
-            '/javascript:/i',
-            '/on\w+\s*=/i',
-            '/<img[^>]+src[^>]*=.*javascript:/i',
-            '/<link[^>]+href[^>]*=.*javascript:/i',
+            '/javascript\s*:/i',
+            '/\bon(?:click|error|load|mouse\w*|focus|blur|submit|change|input|keydown|keyup|keypress|touch\w*|pointer\w*|drag\w*|drop|animation\w*|transition\w*)\s*=/i',
+            '/<img[^>]+src[^>]*=.*javascript\s*:/i',
+            '/<link[^>]+href[^>]*=.*javascript\s*:/i',
             '/expression\s*\(/i',
-            '/vbscript:/i',
+            '/vbscript\s*:/i',
+            '/data\s*:\s*text\/html/i',
         ];
 
         foreach ($xssPatterns as $pattern) {

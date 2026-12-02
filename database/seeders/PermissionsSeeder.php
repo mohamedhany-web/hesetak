@@ -115,6 +115,7 @@ class PermissionsSeeder extends Seeder
             // الموارد البشرية التفصيلية
             ['name' => 'manage.leaves',              'display_name' => 'إدارة طلبات الإجازة',             'description' => 'إدارة ومراجعة طلبات إجازة الموظفين',         'group' => 'الموارد البشرية'],
             ['name' => 'manage.instructor-requests', 'display_name' => 'إدارة طلبات انضمام المدربين',     'description' => 'مراجعة والبت في طلبات انضمام المدربين',       'group' => 'الموارد البشرية'],
+            ['name' => 'manage.tutor-hiring', 'display_name' => 'إدارة توظيف المعلمين', 'description' => 'طلبات التقديم، المقابلات، حظر التقديم، وإعدادات التوظيف', 'group' => 'الموارد البشرية'],
             ['name' => 'academic_supervision.manage', 'display_name' => 'إدارة الإشراف الأكاديمي',         'description' => 'تعيين المشرفين ومتابعة الإشراف الأكاديمي من لوحة الإدارة', 'group' => 'الموارد البشرية'],
 
             // التقارير

@@ -337,6 +337,17 @@ return [
             'icon' => 'fas fa-inbox',
             'route_patterns' => ['admin.instructor-requests.*'],
         ],
+        'manage.tutor-hiring' => [
+            'route' => 'admin.tutor-applications.hub',
+            'icon' => 'fas fa-user-tie',
+            'route_patterns' => [
+                'admin.tutor-applications.*',
+                'admin.hiring-form.*',
+                'admin.hiring.*',
+                'admin.tutor-interview-slots.*',
+                'admin.tutor-hiring-banlist.*',
+            ],
+        ],
         'view.reports' => [
             'route' => 'admin.reports.index',
             'icon' => 'fas fa-file-excel',

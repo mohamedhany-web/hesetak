@@ -57,6 +57,12 @@ class PricingStorefrontCatalog
     ): array {
         $sessions = max(1, $sessions);
 
+        // الباقة المتنوعة: السعر الثابت للباقة له الأولوية على شرائح 2/8 وعلى مصفوفة التسعير.
+        $packageUnit = (float) $package->pricePerUnit();
+        if (! $isUrgent && $package->isMixedPackage() && (float) $package->price > 0) {
+            return ['unit' => $packageUnit, 'total' => round((float) $package->price, 2)];
+        }
+
         $tierUnit = $package->selectionUnitPrice($sessions, $isUrgent);
         if ($tierUnit !== null) {
             $tierSessions = $isUrgent ? 1 : $sessions;
@@ -64,8 +70,7 @@ class PricingStorefrontCatalog
             return ['unit' => $tierUnit, 'total' => round($tierUnit * $tierSessions, 2)];
         }
 
-        $packageUnit = (float) $package->pricePerUnit();
-        $isOriginalCount = ! $isUrgent && ($package->isMixedPackage() || $sessions === (int) $package->units_count);
+        $isOriginalCount = ! $isUrgent && $sessions === (int) $package->units_count;
         if ($isOriginalCount && (float) $package->price > 0) {
             return ['unit' => $packageUnit, 'total' => round((float) $package->price, 2)];
         }
@@ -95,6 +100,17 @@ class PricingStorefrontCatalog
             : (string) ($package->curriculum_type ?? '');
         $standard = $this->standardRule();
 
+        $packageUnit = (float) $package->pricePerUnit();
+        // المتنوعة: ثبّت إجمالي الباقة قبل شرائح الحصص ومصفوفة السنة/المادة (يمنع 500→454→453).
+        if (! $isUrgent && $package->isMixedPackage() && (float) $package->price > 0) {
+            return [
+                'sessions' => $sessions,
+                'unit' => $packageUnit,
+                'total' => $this->niceMoney((float) $package->price),
+                'currency' => (string) ($package->currencyCode() ?: platform_currency()),
+            ];
+        }
+
         // سعر حصة محدد صراحةً لهذا الخيار (2 / 8 / مستعجلة) من إدارة الباقة — له الأولوية.
         $tierUnit = $package->selectionUnitPrice($isUrgent ? 1 : $sessions, $isUrgent);
         if ($tierUnit !== null) {
@@ -107,6 +123,17 @@ class PricingStorefrontCatalog
                 'currency' => (string) ($package->currencyCode() ?: platform_currency()),
             ];
         }
+
+        $isOriginalCount = ! $isUrgent && $sessions === (int) $package->units_count;
+        if ($isOriginalCount && (float) $package->price > 0) {
+            return [
+                'sessions' => $sessions,
+                'unit' => $packageUnit,
+                'total' => $this->niceMoney((float) $package->price),
+                'currency' => (string) ($package->currencyCode() ?: platform_currency()),
+            ];
+        }
+
         // نفس مرجع سعر البطاقة: سعر باقة المادة أولاً ثم مصفوفة تسعير الحصة الموحّد.
         $baseUnit = $package->hasOwnStorefrontPrice()
             ? $this->niceMoney($package->pricePerUnit())

@@ -1048,12 +1048,8 @@ class User extends Authenticatable
             // وظيفة مبيعات + RBAC: يجب أن يملك الدور الصلاحية أيضاً (تقاطع)
         }
 
-        // لوحة التحكم: من يملك دخول الأدمن يُعتبر لديه view.dashboard تلقائياً (باقي الصلاحيات تُحدَّد لاحقاً)
-        if ($permissionName === 'view.dashboard' && $this->userHasAdminAccessCapability()) {
-            return true;
-        }
-
         // أسماء حديثة (manage.*) + أسماء قديمة من permission_aliases — مطلوبة لسايدبار الأدمن وRBAC مع أدوار قديمة
+        // ملاحظة: لا نمنح view.dashboard ضمنياً من admin.access — يظهر فقط إن مُنح صراحة في الدور.
         $names = self::permissionNamesToCheck($permissionName);
 
         // التحقق من الصلاحيات المباشرة
@@ -1062,9 +1058,40 @@ class User extends Authenticatable
         }
 
         // التحقق من الصلاحيات من الأدوار
-        return $this->roles()->whereHas('permissions', function ($query) use ($names) {
+        if ($this->roles()->whereHas('permissions', function ($query) use ($names) {
             $query->whereIn('name', $names);
-        })->exists();
+        })->exists()) {
+            return true;
+        }
+
+        return $this->hasEmployeeImpliedRbac($permissionName);
+    }
+
+    /**
+     * منح RBAC ضمنيًا من مفاتيح صلاحيات الموظف/الوظيفة (مثل academic_supervision_desk → academic_supervision.manage).
+     */
+    public function hasEmployeeImpliedRbac(string $rbacName): bool
+    {
+        if (! $this->is_employee) {
+            return false;
+        }
+
+        $targets = self::permissionNamesToCheck($rbacName);
+        $held = $this->effectiveEmployeePermissions();
+
+        foreach ($held as $key) {
+            $key = trim((string) $key);
+            if ($key === '') {
+                continue;
+            }
+
+            $mapped = \App\Support\EmployeePermissionCatalog::mapEmployeeKeyToRbac($key);
+            if (! empty(array_intersect($targets, $mapped))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

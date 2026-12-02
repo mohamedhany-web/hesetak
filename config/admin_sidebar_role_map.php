@@ -178,6 +178,7 @@ return [
                 ['label' => 'الإشراف الأكاديمي', 'permissions' => ['academic_supervision.manage']],
                 ['label' => 'مهام المدربين', 'permissions' => ['manage.tasks']],
                 ['label' => 'طلبات انضمام المدربين', 'permissions' => ['manage.instructor-requests']],
+                ['label' => 'توظيف المعلمين (تقديم ومقابلات)', 'permissions' => ['manage.tutor-hiring', 'manage.users']],
                 ['label' => 'الإجازات', 'permissions' => ['manage.leaves']],
             ],
         ],

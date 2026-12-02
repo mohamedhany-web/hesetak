@@ -80,11 +80,23 @@ class TutorApplicationOtpService
         $success = false;
 
         try {
-            $wa = app(WhatsAppService::class);
-            $result = $wa->sendMessage($phone, $message);
-            $success = (bool) ($result['success'] ?? false);
-            if (! $success) {
-                $warning = 'تعذّر إرسال واتساب. تحقق من رسائل واتساب أو أعد الإرسال.';
+            $waType = strtolower((string) config('services.whatsapp.type', 'disabled'));
+            if ($waType === '' || $waType === 'disabled') {
+                $warning = 'إرسال واتساب غير مفعّل على الخادم (WHATSAPP_TYPE). رمز الجوال لن يصل حتى تفعيل واتساب.';
+                Log::warning('tutor_apply_phone_otp_whatsapp_disabled', [
+                    'application_id' => $application->id,
+                    'phone' => $phone,
+                ]);
+            } else {
+                $wa = app(WhatsAppService::class);
+                $result = $wa->sendMessage($phone, $message);
+                $success = (bool) ($result['success'] ?? false);
+                if (! empty($result['test_mode'])) {
+                    $success = false;
+                    $warning = 'واتساب يعمل في وضع تجريبي — لم يُرسل رمز حقيقي للجوال.';
+                } elseif (! $success) {
+                    $warning = 'تعذّر إرسال واتساب. تحقق من رسائل واتساب أو أعد الإرسال.';
+                }
             }
         } catch (\Throwable $e) {
             Log::warning('tutor_apply_phone_otp_send_failed', [
@@ -111,11 +123,28 @@ class TutorApplicationOtpService
 
     public function sendBoth(TutorApplication $application): array
     {
-        $emailDebug = $this->sendEmailOtp($application);
+        $emailDebug = null;
+        $emailErrors = null;
+
+        try {
+            $emailDebug = $this->sendEmailOtp($application);
+        } catch (ValidationException $e) {
+            $emailErrors = $e->errors();
+        } catch (\Throwable $e) {
+            Log::warning('tutor_apply_email_otp_send_failed', [
+                'application_id' => $application->id,
+                'error' => $e->getMessage(),
+            ]);
+            $emailErrors = [
+                'email_otp' => 'تعذّر إرسال رمز البريد. حاول مرة أخرى بعد قليل.',
+            ];
+        }
+
         $phone = $this->sendPhoneOtp($application->fresh());
 
         return [
             'email_debug_code' => $emailDebug,
+            'email_errors' => $emailErrors,
             'phone' => $phone,
         ];
     }

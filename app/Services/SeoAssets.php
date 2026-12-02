@@ -10,11 +10,14 @@ use App\Support\PublicSeo;
  */
 class SeoAssets
 {
-    public static function ogImageUrl(): string
+    /**
+     * شعار العلامة للواجهة العامة وSEO (لوحة التحكم أولاً ثم الأصول الثابتة).
+     */
+    public static function brandLogoUrl(): string
     {
-        $configured = config('app.og_image_url');
-        if (is_string($configured) && $configured !== '') {
-            return PublicSeo::forceAbsoluteUrl($configured);
+        $logo = AdminPanelBranding::logoPublicUrl();
+        if (is_string($logo) && $logo !== '' && ! str_starts_with($logo, 'data:')) {
+            return PublicSeo::forceAbsoluteUrl($logo);
         }
 
         $local = public_path('img/brand/hesetak-logo.png');
@@ -25,16 +28,21 @@ class SeoAssets
             return PublicSeo::forceAbsoluteUrl(asset('img/brand/hesetak-logo.png'));
         }
 
-        $logo = AdminPanelBranding::logoPublicUrl();
-        if (is_string($logo) && $logo !== '') {
-            return PublicSeo::forceAbsoluteUrl($logo);
-        }
-
         $fallback = function_exists('public_img_url')
             ? public_img_url('brand/hesetak-mark.png')
             : asset('img/brand/hesetak-mark.png');
 
         return PublicSeo::forceAbsoluteUrl($fallback);
+    }
+
+    public static function ogImageUrl(): string
+    {
+        $configured = config('app.og_image_url');
+        if (is_string($configured) && $configured !== '') {
+            return PublicSeo::forceAbsoluteUrl($configured);
+        }
+
+        return self::brandLogoUrl();
     }
 
     /**

@@ -16,7 +16,14 @@
         default => 'border-line bg-canvas text-muted',
     };
 
-    $consultDefaults = \App\Models\ConsultationSetting::current();
+    $consultDefaults = \Illuminate\Support\Facades\Schema::hasTable('consultation_settings')
+        ? \App\Models\ConsultationSetting::current()
+        : new \App\Models\ConsultationSetting([
+            'default_price' => 500,
+            'default_duration_minutes' => 30,
+            'payment_instructions' => null,
+            'is_active' => true,
+        ]);
 @endphp
 
 <div class="space-y-5">

@@ -56,7 +56,7 @@
     <nav class="sidebar-nav flex-1 px-3 py-4 overflow-y-auto min-h-0">
         <ul class="space-y-0.5">
             {{-- 0) تحليلات الأكاديمية — أقوى قسم قرار --}}
-            @if($isFull || $u->hasPermission('view.statistics') || $u->hasPermission('view.reports') || $u->hasPermission('admin.access'))
+            @if($isFull || $u->hasPermission('view.statistics') || $u->hasPermission('view.reports'))
             <li class="sidebar-section-label">ذكاء الأكاديمية</li>
             @php $insightsActive = request()->routeIs('admin.academy-insights.*'); @endphp
             <li>
@@ -72,6 +72,7 @@
 
             {{-- 1) الرئيسية --}}
             <li class="sidebar-section-label">الرئيسية</li>
+            @if($isFull || $u->hasPermission('view.dashboard'))
             @php $dashboardActive = request()->routeIs('admin.dashboard'); @endphp
             <li>
                 <a href="{{ route('admin.dashboard') }}" class="sidebar-link {{ $dashboardActive ? 'active' : '' }}">
@@ -79,6 +80,7 @@
                     <span>{{ __('admin.dashboard') }}</span>
                 </a>
             </li>
+            @endif
 
             @if(!$rbacStrictEmployee || $u->hasPermission('manage.notifications'))
             @php
@@ -106,6 +108,7 @@
                     <span>{{ __('admin.profile') }}</span>
                 </a>
             </li>
+            @if($isFull || $u->hasPermission('manage.system-settings'))
             @php $opsGuideActive = request()->routeIs('admin.ops-guide.*'); @endphp
             <li>
                 <a href="{{ route('admin.ops-guide.index') }}" class="sidebar-link {{ $opsGuideActive ? 'active' : '' }}">
@@ -113,6 +116,7 @@
                     <span>مساعد التشغيل</span>
                 </a>
             </li>
+            @endif
 
             {{-- 2) التشغيل اليومي --}}
             @php
@@ -167,7 +171,7 @@
             @endif
 
             {{-- التوظيف: طلبات المعلمين + التفعيل --}}
-            @if($isFull || $u->hasPermission('manage.contact-messages') || $u->hasPermission('manage.users') || $u->hasPermission('manage.personal-branding'))
+            @if($isFull || $u->hasPermission('manage.tutor-hiring'))
             @php
                 try {
                     $sidebarTutorAppsPending = \App\Models\TutorApplication::pending()->count();
@@ -192,6 +196,7 @@
                     <i class="fas fa-chevron-down chevron" :class="open ? 'rotate-180' : ''"></i>
                 </button>
                 <ul x-show="open" x-cloak class="mt-1 mr-3 space-y-0.5 border-r border-white/10 pr-3">
+                    @if($isFull || $u->hasPermission('manage.tutor-hiring'))
                     <li>
                         <a href="{{ route('admin.hiring-form.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.hiring-form.*') ? 'active' : '' }}">
                             <i class="fas fa-wpforms"></i><span>منشئ نموذج التقديم</span>
@@ -238,6 +243,7 @@
                             <i class="fas fa-user-slash"></i><span>حظر التقديم</span>
                         </a>
                     </li>
+                    @endif
                     <li>
                         <a href="{{ route('public.tutor.apply') }}" target="_blank" class="sidebar-sub-link">
                             <i class="fas fa-external-link-alt"></i><span>لينك التقديم</span>

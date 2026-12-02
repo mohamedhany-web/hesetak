@@ -18,6 +18,7 @@ use App\Support\AcademicSubjectMatcher;
 use App\Support\AppTimezone;
 use App\Support\HesetakMatchCatalog;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -88,7 +89,9 @@ class PackageBookingController extends Controller
 
         $visibleSubjects = $selectedSubjectIds !== []
             ? $subjects->whereIn('id', $selectedSubjectIds)->values()
-            : ($userFiltered ? collect() : $subjects->take(24)->values());
+            : ($isMixed
+                ? collect()
+                : ($userFiltered ? collect() : $subjects->take(24)->values()));
 
         $teachersBySubject = $isMixed
             ? $this->buildTeachersBySubject($visibleSubjects, $yearId, $curriculum)
@@ -111,8 +114,14 @@ class PackageBookingController extends Controller
             $sessions = max(1, (int) $servicePackage->units_count);
             $weekly = max(1, min(6, $weekly));
             $weeks = max(1, min(16, $weeks));
-            $unit = (float) $servicePackage->pricePerUnit();
-            $total = round((float) $servicePackage->price, 2);
+            ['unit' => $unit, 'total' => $total] = $this->selectionPricing(
+                $servicePackage,
+                $sessions,
+                $yearId,
+                $subjectId,
+                $curriculum,
+                false,
+            );
         } else {
             if (! in_array($weekly, $weeklyOptions, true)) {
                 $weekly = 2;
@@ -183,8 +192,14 @@ class PackageBookingController extends Controller
         $yearId = $request->filled('year') ? $request->integer('year') : null;
         $curriculum = trim((string) $request->query('curriculum', $servicePackage->curriculum_type ?? ''));
         $sessions = max(1, (int) $servicePackage->units_count);
-        $unit = (float) $servicePackage->pricePerUnit();
-        $total = round((float) $servicePackage->price, 2);
+        ['unit' => $unit, 'total' => $total] = $this->selectionPricing(
+            $servicePackage,
+            $sessions,
+            $yearId,
+            null,
+            $curriculum !== '' ? $curriculum : null,
+            false,
+        );
 
         $subjectIds = collect($request->input('subjects', []))
             ->map(fn ($id) => (int) $id)
@@ -263,6 +278,38 @@ class PackageBookingController extends Controller
             'mcActive' => 'pricing',
             'bodyClass' => 'mc-body--dir',
             'pageTitle' => $servicePackage->name.' — '.(app()->getLocale() === 'ar' ? 'مواعيد الباقة' : 'Package schedule'),
+        ]);
+    }
+
+    public function mixedScheduleSlots(Request $request, ServicePackage $servicePackage): JsonResponse
+    {
+        abort_unless($servicePackage->is_active && $servicePackage->isMixedPackage(), 404);
+
+        $data = $request->validate([
+            'subject_id' => ['required', 'integer', 'min:1'],
+            'instructor_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $instructor = User::query()
+            ->whereKey((int) $data['instructor_id'])
+            ->whereIn('role', ['instructor', 'teacher'])
+            ->first();
+
+        if (! $instructor) {
+            return response()->json(['message' => 'معلم غير صالح.'], 422);
+        }
+
+        $viewerTz = AppTimezone::forUser(auth()->user());
+        $sessionMinutes = (int) ($servicePackage->session_minutes ?: 60);
+        $slotsPayload = $this->slotsPayloadForInstructor((int) $instructor->id, $viewerTz, $sessionMinutes);
+
+        return response()->json([
+            'instructor_name' => (string) $instructor->name,
+            'slots' => $slotsPayload['slots']->map(fn (array $slot) => [
+                'value' => $slot['starts_at'],
+                'label' => $slot['label'],
+            ])->values()->all(),
+            'slotsByDate' => $slotsPayload['slotsByDate'],
         ]);
     }
 

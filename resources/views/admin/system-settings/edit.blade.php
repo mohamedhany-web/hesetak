@@ -97,7 +97,7 @@
                 <span class="inline-flex size-9 items-center justify-center rounded-xl bg-accent-soft text-sm font-semibold text-accent">1</span>
                 <div class="min-w-0">
                     <h3 class="text-base font-semibold text-ink">شعار لوحة التحكم وأيقونة الموقع</h3>
-                    <p class="mt-0.5 text-xs leading-6 text-muted">يظهر في الشريط الجانبي، النافبار العام، الشريط العلوي للأدمن، وكـ favicon.</p>
+                    <p class="mt-0.5 text-xs leading-6 text-muted">يظهر في الشريط الجانبي، النافبار العام، الشريط العلوي للأدمن، وكـ favicon. نفس الشعار يُستخدم في Google/SEO: أيقونة الموقع (favicon) وبيانات Organization في JSON-LD (شعار المنظمة في نتائج البحث).</p>
                 </div>
             </div>
             <div class="{{ $sectionBody }}">
@@ -123,7 +123,9 @@
                         <label class="{{ $label }}">رفع شعار جديد</label>
                         <input type="file" name="admin_panel_logo" accept="image/jpeg,image/png,image/webp,image/gif"
                                class="block w-full text-sm text-muted file:me-4 file:rounded-xl file:border-0 file:bg-accent-soft file:px-4 file:py-2 file:text-sm file:font-medium file:text-accent hover:file:bg-accent hover:file:text-white">
-                        <p class="text-xs text-muted">JPG, PNG, WebP, GIF — حتى 2 ميغابايت. يُفضّل مربع بخلفية شفافة أو فاتحة.</p>
+                        <p class="text-xs text-muted">JPG, PNG, WebP, GIF — حتى 2 ميغابايت. يُفضّل مربع بخلفية شفافة أو فاتحة. يُعرض للزوّاحف برابط مطلق https عند ضبط <code class="rounded bg-canvas px-1 text-[10px]" dir="ltr">APP_URL</code> للإنتاج.</p>
+                        @php $googleVerifyHint = trim((string) config('services.google.site_verification', env('GOOGLE_SITE_VERIFICATION', ''))); @endphp
+                        <p class="text-xs text-muted">التحقق من Google Search Console: عيّن <code class="rounded bg-canvas px-1 text-[10px]" dir="ltr">GOOGLE_SITE_VERIFICATION</code> في ملف البيئة — @if($googleVerifyHint !== '')<span class="font-medium text-ink">مُفعّل حالياً</span>@else<span>غير مُعرَّف بعد</span>@endif</p>
                         @if($adminPanelLogoUrl)
                             <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-danger">
                                 <input type="checkbox" name="remove_admin_panel_logo" value="1" class="rounded border-line text-danger focus:ring-accent" @checked(old('remove_admin_panel_logo'))>

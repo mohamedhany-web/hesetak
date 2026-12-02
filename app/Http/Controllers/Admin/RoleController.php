@@ -191,8 +191,7 @@ class RoleController extends Controller
     }
 
     /**
-     * view.dashboard دائماً؛ admin.access لأدوار لوحة الإدارة (غير أدوار المعلم/الطالب)
-     * حتى تُفعَّل الصلاحيات المحددة فعلياً داخل /admin.
+     * admin.access تلقائياً لدور إدارة جديد (غير بوابة معلم/طالب) أو إن كان محدداً مسبقاً — دون فرض view.dashboard.
      *
      * @param  array<int, int|string>  $ids
      * @return array<int, int>
@@ -201,17 +200,18 @@ class RoleController extends Controller
     {
         $ids = array_map('intval', array_filter($ids, static fn ($v) => $v !== null && $v !== ''));
 
-        $dashboardId = Permission::where('name', 'view.dashboard')->value('id');
-        if ($dashboardId) {
-            $ids[] = (int) $dashboardId;
-        }
-
         $portalOnly = ['instructor', 'student', 'teacher'];
         $isPortalRole = $role && in_array((string) $role->name, $portalOnly, true);
         if (! $isPortalRole && $ids !== []) {
             $adminAccessId = Permission::where('name', 'admin.access')->value('id');
             if ($adminAccessId) {
-                $ids[] = (int) $adminAccessId;
+                $adminAccessId = (int) $adminAccessId;
+                $adminSelected = in_array($adminAccessId, $ids, true);
+                $autoForNewAdminRole = $role && $role->wasRecentlyCreated;
+
+                if ($adminSelected || $autoForNewAdminRole) {
+                    $ids[] = $adminAccessId;
+                }
             }
         }
 

@@ -11,6 +11,7 @@
   $subjects = $subjects ?? collect();
   $subjectCap = $maxSubjects ?: max(1, $subjects->count());
   $isUrgent = ! empty($isUrgent);
+  $mixedAwaitingSubjects = $isMixed && count($selectedSubjectIds) === 0;
 @endphp
 
 @section('content')
@@ -64,7 +65,7 @@
 </section>
 
 <section class="mc-section">
-  <div class="mc-container" style="display:grid;gap:1.25rem;grid-template-columns:minmax(220px,280px) 1fr">
+  <div class="mc-container pbt-layout{{ $mixedAwaitingSubjects ? ' pbt-layout--subjects-only' : '' }}" style="display:grid;gap:1.25rem;grid-template-columns:{{ $mixedAwaitingSubjects ? 'minmax(260px,360px)' : 'minmax(220px,280px) 1fr' }}">
     <div style="display:grid;gap:.75rem;align-self:start">
     <aside class="mc-card" style="padding:1rem">
       <h2 class="mc-title" style="font-size:1rem">{{ $isRtl ? 'المنهج / المرحلة / المادة' : 'Curriculum / stage / subject' }}</h2>
@@ -90,21 +91,36 @@
         </label>
 
         @if($isMixed)
+          @php
+            $mixedSubjectSummary = $isRtl ? 'اختر المواد' : 'Choose subjects';
+            if (count($selectedSubjectIds) > 0) {
+                $pickedNames = $subjects->whereIn('id', $selectedSubjectIds)->pluck('name');
+                if ($pickedNames->isNotEmpty()) {
+                    $mixedSubjectSummary = $pickedNames->count() > 2
+                        ? $pickedNames->take(2)->implode($isRtl ? '، ' : ', ').' +'.($pickedNames->count() - 2)
+                        : $pickedNames->implode($isRtl ? '، ' : ', ');
+                }
+            }
+          @endphp
           <div class="mc-field">
-            <details class="pbt-subject-drop" open>
-              <summary class="pbt-subject-drop__summary">
-                <span>{{ __('public.package_booking_subjects_in_package') }}</span>
-                <small data-pbt-count>{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
+            <details class="mc-pric-subject-drop" open>
+              <summary class="mc-pric-subject-drop__summary">
+                <span class="mc-pric-subject-drop__label">{{ $mixedSubjectSummary }}</span>
+                <small data-pbt-count style="font-weight:700">{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
                 <i class="fas fa-chevron-down" aria-hidden="true"></i>
               </summary>
-              <div class="pbt-pick">
+              <div class="mc-pric-subject-drop__panel" role="list">
                 @foreach($subjects as $subject)
-                  <label class="pbt-pick__item">
+                  @php $subjectOn = in_array((int) $subject->id, $selectedSubjectIds, true); @endphp
+                  <label class="mc-pric-subject-drop__opt {{ $subjectOn ? 'is-on' : '' }}" role="listitem">
+                    <span class="mc-pric-subject-drop__check" aria-hidden="true">@if($subjectOn)<i class="fas fa-check"></i>@endif</span>
                     <input
                       type="checkbox"
                       name="subjects[]"
                       value="{{ $subject->id }}"
-                      @checked(in_array((int) $subject->id, $selectedSubjectIds, true))
+                      class="sr-only"
+                      style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0"
+                      @checked($subjectOn)
                       data-subject-cap="{{ (int) $subjectCap }}"
                       onchange="window.__hesetakCapSubjects && window.__hesetakCapSubjects(this)"
                     >
@@ -165,6 +181,7 @@
     </div>
     </div>
 
+    @unless($mixedAwaitingSubjects)
     <div id="pbt-main">
       @if($isMixed)
         @forelse(($visibleSubjects ?? collect())->values() as $subjectIndex => $subject)
@@ -242,6 +259,9 @@
         </div>
       @endif
     </div>
+    @else
+    <p class="mc-lead pbt-subjects-hint" style="margin:0;max-width:28rem">{{ $isRtl ? 'حدّد المواد من القائمة أعلاه ثم اضغط «تحديث المعلمين» لعرض المعلمين والمواعيد.' : 'Choose subjects above, then tap «Refresh teachers» to see teachers and slots.' }}</p>
+    @endunless
   </div>
 </section>
 <style>
@@ -260,21 +280,6 @@
     border-radius: 50%; background: var(--mc-navy, #0b1b33); color: #fff; font-size: .75rem; font-weight: 800;
   }
   .pbt-subjects__item a:hover { border-color: var(--mc-primary-70, #1e4e8c); }
-  .pbt-subject-drop { border: 1px solid var(--mc-line, #dfe5ee); border-radius: .85rem; background: #fff; }
-  .pbt-subject-drop__summary {
-    display: flex; align-items: center; gap: .5rem; min-height: 2.65rem; padding: .45rem .75rem; cursor: pointer; list-style: none; font-weight: 800;
-  }
-  .pbt-subject-drop__summary::-webkit-details-marker { display: none; }
-  .pbt-subject-drop__summary span { flex: 1; min-width: 0; }
-  .pbt-subject-drop__summary small { font-weight: 700; padding: .1rem .55rem; border-radius: 999px; background: rgba(30,78,140,.1); }
-  .pbt-subject-drop__summary i { font-size: .68rem; opacity: .75; transition: transform .2s ease; }
-  .pbt-subject-drop[open] .pbt-subject-drop__summary i { transform: rotate(180deg); }
-  .pbt-pick { display: grid; gap: .4rem; margin: 0; max-height: 260px; overflow: auto; padding: .45rem .55rem .65rem; border-top: 1px solid var(--mc-line, #dfe5ee); }
-  .pbt-pick__item {
-    display: flex; align-items: center; gap: .55rem; padding: .5rem .7rem; cursor: pointer;
-    border: 1px solid var(--mc-line, #dfe5ee); border-radius: .75rem; background: #fff; font-size: .9rem; font-weight: 600;
-  }
-  .pbt-pick__item:has(input:checked) { border-color: var(--mc-primary-70, #1e4e8c); background: rgba(30,78,140,.07); }
   .pbt-section { padding: 1rem; margin-bottom: 1rem; scroll-margin-top: 5rem; }
   .pbt-section__head {
     display: flex; align-items: center; gap: .65rem; margin-bottom: .85rem; padding-bottom: .7rem;
@@ -286,8 +291,11 @@
   }
   .pbt-section__title { margin: 0; font-size: 1.1rem; font-weight: 800; flex: 1; min-width: 0; }
   .pbt-section__count { font-size: .8rem; font-weight: 700; padding: .2rem .65rem; border-radius: 999px; background: rgba(201,162,39,.16); }
+  .pbt-layout--subjects-only { justify-content: start; max-width: 26rem; }
+  .pbt-subjects-hint { color: var(--mc-muted, #5b6b7d); }
   @media (max-width: 860px) {
-    .mc-section > .mc-container[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    .mc-section > .mc-container[style*="grid-template-columns"],
+    .mc-section > .mc-container.pbt-layout { grid-template-columns: 1fr !important; max-width: none; }
   }
 </style>
 <script>
@@ -372,9 +380,18 @@ window.__hesetakCapSubjects = function (el) {
   var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name=\"subjects[]\"]'));
   var checked = boxes.filter(function (b) { return b.checked; });
   var counter = form.querySelector('[data-pbt-count]');
-  if (counter) counter.textContent = Math.min(checked.length, cap) + ' / ' + cap;
+  function syncOpt(box) {
+    var label = box.closest('.mc-pric-subject-drop__opt');
+    if (!label) return;
+    label.classList.toggle('is-on', box.checked);
+    var mark = label.querySelector('.mc-pric-subject-drop__check');
+    if (mark) mark.innerHTML = box.checked ? '<i class=\"fas fa-check\"></i>' : '';
+  }
+  boxes.forEach(syncOpt);
+  if (counter) counter.textContent = Math.min(checked.length, cap) + (cap ? ' / ' + cap : '');
   if (checked.length > cap) {
     el.checked = false;
+    syncOpt(el);
     if (counter) counter.textContent = cap + ' / ' + cap;
     var modal = document.getElementById('pbt-upsell');
     if (modal) modal.hidden = false;

@@ -210,18 +210,34 @@ class TutorApplicationController extends Controller
         $authUser = auth()->user();
         $activeBans = collect();
         if (\Illuminate\Support\Facades\Schema::hasTable('tutor_hiring_banlist')) {
-            $activeBans = TutorHiringBan::query()
-                ->active()
-                ->where(function ($q) use ($tutorApplication) {
-                    if (filled($tutorApplication->email)) {
-                        $q->orWhere('email', strtolower(trim($tutorApplication->email)));
-                    }
-                    if (filled($tutorApplication->phone)) {
-                        $q->orWhere('phone', trim($tutorApplication->phone));
-                    }
-                })
-                ->with(['unblockAdminUser:id,name', 'unblockHrUser:id,name'])
-                ->get();
+            $emails = array_values(array_filter(array_unique([
+                TutorHiringBanlistService::normalizeEmail($tutorApplication->email),
+                $tutorApplication->user
+                    ? TutorHiringBanlistService::normalizeEmail($tutorApplication->user->email)
+                    : null,
+            ])));
+            $phones = array_values(array_filter(array_unique([
+                TutorHiringBanlistService::normalizePhone($tutorApplication->phone),
+                $tutorApplication->user
+                    ? TutorHiringBanlistService::normalizePhone($tutorApplication->user->phone)
+                    : null,
+            ])));
+
+            if ($emails !== [] || $phones !== []) {
+                $activeBans = TutorHiringBan::query()
+                    ->active()
+                    ->where(function ($q) use ($emails, $phones) {
+                        if ($emails !== []) {
+                            $q->orWhereIn('email', $emails);
+                        }
+                        if ($phones !== []) {
+                            $q->orWhereIn('phone', $phones);
+                        }
+                    })
+                    ->with(['unblockAdminUser:id,name', 'unblockHrUser:id,name'])
+                    ->orderByDesc('id')
+                    ->get();
+            }
         }
 
         return view('admin.tutor-applications.show', [

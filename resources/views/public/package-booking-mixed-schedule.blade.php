@@ -46,12 +46,10 @@
           $slotsByDate = $card['slotsByDate'] ?? [];
           $sid = (int) $subject->id;
         @endphp
-        <article class="mc-card pbx-card" data-pbx-subject="{{ $sid }}">
+        <article class="mc-card pbx-card" data-pbx-subject="{{ $sid }}" data-pbx-index="{{ $index }}" @if($instructor && !empty($slotsByDate)) data-pbx-slots-json="{{ json_encode($slotsByDate, JSON_UNESCAPED_UNICODE) }}" @endif>
           <header class="pbx-card__head">
             <h2 class="mc-title" style="font-size:1.05rem;margin:0">{{ $index + 1 }}. {{ $subject->name }}</h2>
-            @if($instructor)
-              <span style="font-size:.85rem;font-weight:700;color:var(--mc-muted)">{{ $instructor->name }}</span>
-            @endif
+            <span data-pbx-instructor-label style="font-size:.85rem;font-weight:700;color:var(--mc-muted)">{{ $instructor?->name }}</span>
           </header>
 
           <input type="hidden" name="subjects[{{ $index }}][subject_id]" value="{{ $sid }}">
@@ -68,42 +66,16 @@
               @endforeach
             </select>
           </label>
-          @if($instructor)
-            @if(empty($slotsByDate))
-              <p class="mc-lead" style="margin:0;font-size:.9rem">{{ $isRtl ? 'لا مواعيد منشورة — اكتب ملاحظات أو مواعيد مقترحة.' : 'No published slots — add notes or suggest times.' }}</p>
-            @else
-              <div class="pbx-slot-grid">
-                <label>{{ $isRtl ? 'اليوم' : 'Day' }}
-                  <select class="pbx-field" data-pbx-date="{{ $sid }}">
-                    <option value="">{{ $isRtl ? 'اختر اليوم…' : 'Choose day…' }}</option>
-                    @foreach($slotsByDate as $dateKey => $day)
-                      <option value="{{ $dateKey }}">{{ $day['label'] }}</option>
-                    @endforeach
-                  </select>
-                </label>
-                <label>{{ $isRtl ? 'الوقت' : 'Time' }}
-                  <select class="pbx-field" data-pbx-time="{{ $sid }}" disabled>
-                    <option value="">{{ $isRtl ? 'اختر اليوم أولاً' : 'Choose day first' }}</option>
-                  </select>
-                </label>
-              </div>
-              <button type="button" class="mc-btn mc-btn--md mc-btn--outline" data-pbx-add="{{ $sid }}" disabled>
-                {{ $isRtl ? 'إضافة الموعد' : 'Add time' }}
-              </button>
-              <ul class="pbx-chips" data-pbx-chosen="{{ $sid }}" hidden></ul>
-              <div data-pbx-hidden="{{ $sid }}"></div>
-            @endif
-
-            <label style="display:grid;gap:.3rem;font-weight:600;font-size:.9rem">
-              {{ $isRtl ? 'ملاحظات / مواعيد مقترحة' : 'Notes / suggested times' }}
-              <textarea name="subjects[{{ $index }}][schedule_notes]" rows="2" maxlength="1000" class="pbx-field"
-                placeholder="{{ $isRtl ? 'اذكر تفضيلاتك أو أضف مواعيد من الأعلى' : 'Your preferences or slots added above' }}"></textarea>
-            </label>
-          @elseif($teachers->isEmpty())
-            <p class="mc-lead" style="margin:0;color:#b91c1c;font-size:.9rem">{{ $isRtl ? 'لا معلمون لهذه المادة.' : 'No teachers for this subject.' }}</p>
-          @else
-            <p class="mc-lead" style="margin:0;font-size:.9rem">{{ $isRtl ? 'اختر المعلم أولاً لإظهار المواعيد.' : 'Select a teacher first to load slots.' }}</p>
-          @endif
+          <div data-pbx-dynamic="{{ $sid }}">
+            @include('public.partials.package-booking-mixed-slots', [
+              'sid' => $sid,
+              'index' => $index,
+              'instructor' => $instructor,
+              'slotsByDate' => $slotsByDate,
+              'teachersEmpty' => $teachers->isEmpty(),
+              'isRtl' => $isRtl,
+            ])
+          </div>
         </article>
       @endforeach
 
@@ -117,39 +89,34 @@
 
 <script>
 (function () {
-  document.querySelectorAll('[data-pbx-instructor-select]').forEach(function (sel) {
-    sel.addEventListener('change', function () {
-      var val = this.value;
-      if (!val) {
-        return;
-      }
-      var card = this.closest('[data-pbx-subject]');
-      if (!card) {
-        return;
-      }
-      var sid = card.getAttribute('data-pbx-subject');
-      var url = new URL(window.location.href);
-      url.searchParams.set('instructors[' + sid + ']', val);
-      window.location.href = url.toString();
-    });
-  });
-
   var isRtl = @json($isRtl);
-  var slotsBySubject = @json($subjectCards->mapWithKeys(fn ($c) => [(string) $c['subject']->id => $c['slotsByDate'] ?? []]));
-  document.querySelectorAll('[data-pbx-add]').forEach(function (btn) {
-    var sid = btn.getAttribute('data-pbx-add');
-    var dateSel = document.querySelector('[data-pbx-date="' + sid + '"]');
-    var timeSel = document.querySelector('[data-pbx-time="' + sid + '"]');
-    var chosenList = document.querySelector('[data-pbx-chosen="' + sid + '"]');
-    var hiddenBox = document.querySelector('[data-pbx-hidden="' + sid + '"]');
-    var slotsByDate = slotsBySubject[sid] || {};
+  var slotsApi = @json(route('public.package-booking.mixed-schedule-slots', $package));
+
+  function syncShareUrl(sid, instructorId) {
+    var url = new URL(window.location.href);
+    if (instructorId) {
+      url.searchParams.set('instructors[' + sid + ']', instructorId);
+    } else {
+      url.searchParams.delete('instructors[' + sid + ']');
+    }
+    history.replaceState(null, '', url.toString());
+  }
+
+  function initSlotPicker(card) {
+    var sid = card.getAttribute('data-pbx-subject');
+    var subjectIndex = card.getAttribute('data-pbx-index');
+    var btn = card.querySelector('[data-pbx-add="' + sid + '"]');
+    if (!btn) return;
+    var dateSel = card.querySelector('[data-pbx-date="' + sid + '"]');
+    var timeSel = card.querySelector('[data-pbx-time="' + sid + '"]');
+    var chosenList = card.querySelector('[data-pbx-chosen="' + sid + '"]');
+    var hiddenBox = card.querySelector('[data-pbx-hidden="' + sid + '"]');
+    var slotsByDate = {};
+    try { slotsByDate = JSON.parse(card.getAttribute('data-pbx-slots-json') || '{}'); } catch (e) {}
     var chosen = {};
-    var subjectIndex = Array.prototype.findIndex.call(
-      document.querySelectorAll('[data-pbx-subject]'),
-      function (el) { return el.getAttribute('data-pbx-subject') === sid; }
-    );
 
     function renderChosen() {
+      if (!chosenList || !hiddenBox) return;
       chosenList.innerHTML = '';
       hiddenBox.innerHTML = '';
       var keys = Object.keys(chosen).sort();
@@ -167,38 +134,111 @@
       });
     }
 
-    if (dateSel && timeSel) {
-      dateSel.addEventListener('change', function () {
-        var day = slotsByDate[dateSel.value];
-        timeSel.innerHTML = '';
-        btn.disabled = true;
-        if (!day) {
-          timeSel.disabled = true;
-          return;
-        }
-        var first = document.createElement('option');
-        first.value = '';
-        first.textContent = isRtl ? 'اختر الوقت…' : 'Choose time…';
-        timeSel.appendChild(first);
-        day.slots.forEach(function (s) {
-          var o = document.createElement('option');
-          o.value = s.iso;
-          o.textContent = s.time;
-          timeSel.appendChild(o);
-        });
-        timeSel.disabled = false;
+    if (!dateSel || !timeSel) return;
+    dateSel.addEventListener('change', function () {
+      var day = slotsByDate[dateSel.value];
+      timeSel.innerHTML = '';
+      btn.disabled = true;
+      if (!day) {
+        timeSel.disabled = true;
+        return;
+      }
+      var first = document.createElement('option');
+      first.value = '';
+      first.textContent = isRtl ? 'اختر الوقت…' : 'Choose time…';
+      timeSel.appendChild(first);
+      day.slots.forEach(function (s) {
+        var o = document.createElement('option');
+        o.value = s.iso;
+        o.textContent = s.time;
+        timeSel.appendChild(o);
       });
-      timeSel.addEventListener('change', function () { btn.disabled = !timeSel.value; });
-      btn.addEventListener('click', function () {
-        if (!timeSel.value) return;
-        var day = slotsByDate[dateSel.value];
-        var label = (day ? day.label : '') + ' — ' + timeSel.options[timeSel.selectedIndex].textContent;
-        chosen[timeSel.value] = label;
-        renderChosen();
-        timeSel.value = '';
-        btn.disabled = true;
-      });
+      timeSel.disabled = false;
+    });
+    timeSel.addEventListener('change', function () { btn.disabled = !timeSel.value; });
+    btn.addEventListener('click', function () {
+      if (!timeSel.value) return;
+      var day = slotsByDate[dateSel.value];
+      var label = (day ? day.label : '') + ' — ' + timeSel.options[timeSel.selectedIndex].textContent;
+      chosen[timeSel.value] = label;
+      renderChosen();
+      timeSel.value = '';
+      btn.disabled = true;
+    });
+  }
+
+  function buildSlotsHtml(sid, index, slotsByDate, hasInstructor) {
+    var emptyMsg = isRtl
+      ? 'لا مواعيد منشورة — اكتب ملاحظات أو مواعيد مقترحة.'
+      : 'No published slots — add notes or suggest times.';
+    var notesLbl = isRtl ? 'ملاحظات / مواعيد مقترحة' : 'Notes / suggested times';
+    var notesPh = isRtl ? 'اذكر تفضيلاتك أو أضف مواعيد من الأعلى' : 'Your preferences or slots added above';
+    var dayLbl = isRtl ? 'اليوم' : 'Day';
+    var timeLbl = isRtl ? 'الوقت' : 'Time';
+    var addLbl = isRtl ? 'إضافة الموعد' : 'Add time';
+    var body = '';
+    if (!hasInstructor) {
+      body = '<p class="mc-lead" style="margin:0;font-size:.9rem">' + (isRtl ? 'اختر المعلم أولاً لإظهار المواعيد.' : 'Select a teacher first to load slots.') + '</p>';
+    } else if (!slotsByDate || !Object.keys(slotsByDate).length) {
+      body = '<p class="mc-lead" style="margin:0;font-size:.9rem">' + emptyMsg + '</p>';
+    } else {
+      var dayOpts = Object.keys(slotsByDate).map(function (key) {
+        return '<option value="' + key + '">' + slotsByDate[key].label + '</option>';
+      }).join('');
+      body =
+        '<div class="pbx-slot-grid">' +
+        '<label>' + dayLbl +
+        '<select class="pbx-field" data-pbx-date="' + sid + '">' +
+        '<option value="">' + (isRtl ? 'اختر اليوم…' : 'Choose day…') + '</option>' + dayOpts +
+        '</select></label>' +
+        '<label>' + timeLbl +
+        '<select class="pbx-field" data-pbx-time="' + sid + '" disabled>' +
+        '<option value="">' + (isRtl ? 'اختر اليوم أولاً' : 'Choose day first') + '</option>' +
+        '</select></label></div>' +
+        '<button type="button" class="mc-btn mc-btn--md mc-btn--outline" data-pbx-add="' + sid + '" disabled>' + addLbl + '</button>' +
+        '<ul class="pbx-chips" data-pbx-chosen="' + sid + '" hidden></ul>' +
+        '<div data-pbx-hidden="' + sid + '"></div>';
     }
+    body +=
+      '<label style="display:grid;gap:.3rem;font-weight:600;font-size:.9rem">' + notesLbl +
+      '<textarea name="subjects[' + index + '][schedule_notes]" rows="2" maxlength="1000" class="pbx-field" placeholder="' + notesPh + '"></textarea></label>';
+    return body;
+  }
+
+  document.querySelectorAll('[data-pbx-subject]').forEach(initSlotPicker);
+
+  document.querySelectorAll('[data-pbx-instructor-select]').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var val = this.value;
+      var card = this.closest('[data-pbx-subject]');
+      if (!card) return;
+      var sid = card.getAttribute('data-pbx-subject');
+      var index = card.getAttribute('data-pbx-index');
+      var dynamic = card.querySelector('[data-pbx-dynamic="' + sid + '"]');
+      var nameEl = card.querySelector('[data-pbx-instructor-label]');
+      if (!val) {
+        if (nameEl) nameEl.textContent = '';
+        if (dynamic) dynamic.innerHTML = buildSlotsHtml(sid, index, {}, false);
+        card.removeAttribute('data-pbx-slots-json');
+        syncShareUrl(sid, '');
+        return;
+      }
+      var url = slotsApi + '?subject_id=' + encodeURIComponent(sid) + '&instructor_id=' + encodeURIComponent(val);
+      fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var slotsByDate = data.slotsByDate || {};
+          card.setAttribute('data-pbx-slots-json', JSON.stringify(slotsByDate));
+          if (nameEl) nameEl.textContent = data.instructor_name || '';
+          if (dynamic) dynamic.innerHTML = buildSlotsHtml(sid, index, slotsByDate, true);
+          initSlotPicker(card);
+          syncShareUrl(sid, val);
+        })
+        .catch(function () {
+          syncShareUrl(sid, val);
+          window.location.href = window.location.pathname + window.location.search;
+        });
+    });
   });
 })();
 </script>

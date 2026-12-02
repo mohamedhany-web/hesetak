@@ -27,8 +27,14 @@ class InputSanitizationMiddleware
             return $next($request);
         }
 
-        // حقول نصية طويلة (خبرات، نبذة، مهارات) نستثنيها من فحص SQL/XSS لتجنب إنذارات خاطئة عند كتابة نصوص كثيرة
-        $longTextFields = ['experience', 'bio', 'skills', 'rejection_reason', 'bio_ar', 'bio_en'];
+        // حقول نصية طويلة — فحص SQL/XSS يوقف الطلب بالخطأ على نصوص طويلة
+        $longTextFields = ['experience', 'bio', 'skills', 'rejection_reason', 'bio_ar', 'bio_en', 'body', 'message', 'content', 'description'];
+        // روابط/حقول تقنية — تُتحقق بـ Laravel validation؛ htmlspecialchars يكسر & في URL
+        $urlSafeFields = [
+            'link_url', 'url', 'website', 'cta_url', 'redirect_url', 'image_url',
+            'callback_url', 'webhook_url', 'avatar_url', 'photo_url', 'video_url',
+            'href', 'src',
+        ];
 
         // التحقق من SQL Injection
         foreach ($request->all() as $key => $value) {
@@ -38,7 +44,7 @@ class InputSanitizationMiddleware
                     continue;
                 }
                 // تخطي الحقول النصية الطويلة المعروفة (تحصل على التنظيف فقط دون إيقاف الطلب)
-                if (in_array($key, $longTextFields)) {
+                if (in_array($key, $longTextFields, true) || in_array($key, $urlSafeFields, true)) {
                     continue;
                 }
 
@@ -59,9 +65,14 @@ class InputSanitizationMiddleware
         // تنظيف المدخلات النصية
         $input = $request->all();
         foreach ($input as $key => $value) {
-            if (is_string($value) && $key !== '_token' && $key !== 'password' && $key !== 'password_confirmation') {
-                $input[$key] = $this->securityService->sanitizeInput($value);
+            if (! is_string($value) || $key === '_token' || $key === 'password' || $key === 'password_confirmation') {
+                continue;
             }
+            if (in_array($key, $urlSafeFields, true)) {
+                $input[$key] = trim($value);
+                continue;
+            }
+            $input[$key] = $this->securityService->sanitizeInput($value);
         }
         $request->merge($input);
 

@@ -249,23 +249,37 @@ class ServicePackageCheckoutController extends Controller
         $isUrgent = request()->boolean('urgent') || request()->query('urgent') === '1';
         $quotedSessions = request()->filled('sessions') ? request()->integer('sessions') : null;
 
+        $existingPrefs = session('package_checkout_prefs.'.$servicePackage->id);
+        $existingPrefs = is_array($existingPrefs) ? $existingPrefs : [];
+
         $selectedSubjectIds = collect(request()->input('subjects', []))
             ->map(fn ($id) => (int) $id)
             ->filter()
             ->unique()
             ->values();
+        if ($selectedSubjectIds->isEmpty() && ! empty($existingPrefs['subjects'])) {
+            $selectedSubjectIds = collect($existingPrefs['subjects'])->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        }
         if ($selectedSubjectIds->isEmpty() && $subjectId) {
             $selectedSubjectIds = collect([(int) $subjectId]);
         }
         $teacherFor = collect(request()->input('teacher_for', []))
             ->mapWithKeys(fn ($tid, $sid) => [(int) $sid => (int) $tid])
             ->filter(fn ($tid) => $tid > 0);
+        if ($teacherFor->isEmpty() && ! empty($existingPrefs['teachers']) && is_array($existingPrefs['teachers'])) {
+            $teacherFor = collect($existingPrefs['teachers'])
+                ->mapWithKeys(fn ($tid, $sid) => [(int) $sid => (int) $tid])
+                ->filter(fn ($tid) => $tid > 0);
+        }
         $scheduleNotes = trim((string) request()->input('schedule_notes', ''));
-        $bookingPrefs = [
+        if ($scheduleNotes === '' && ! empty($existingPrefs['schedule_notes'])) {
+            $scheduleNotes = trim((string) $existingPrefs['schedule_notes']);
+        }
+        $bookingPrefs = array_merge($existingPrefs, [
             'subjects' => $selectedSubjectIds->all(),
             'teachers' => $teacherFor->all(),
             'schedule_notes' => $scheduleNotes !== '' ? $scheduleNotes : null,
-        ];
+        ]);
         session([
             'package_checkout_prefs.'.$servicePackage->id => $bookingPrefs,
         ]);
@@ -285,6 +299,14 @@ class ServicePackageCheckoutController extends Controller
             $isUrgent,
             $quotedSessions,
         );
+
+        // سلة الباقة المتنوعة: ثبّت المبلغ المعروض والمدفوع على إجمالي السلة (سعر الباقة) لا إعادة تسعير المصفوفة.
+        $cartTotal = isset($bookingPrefs['cart_total']) ? (float) $bookingPrefs['cart_total'] : 0.0;
+        if ($cartTotal > 0.01 && is_array($checkoutQuote)) {
+            $sessionsForQuote = max(1, (int) ($checkoutQuote['sessions'] ?? $quotedSessions ?? $servicePackage->units_count ?: 1));
+            $checkoutQuote['total'] = round($cartTotal, 2);
+            $checkoutQuote['unit'] = round($cartTotal / $sessionsForQuote, 2);
+        }
 
         return view('public.service-package-checkout', [
             'package' => $servicePackage,

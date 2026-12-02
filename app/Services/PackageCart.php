@@ -157,7 +157,7 @@ class PackageCart
             'schedule_notes' => $notes !== '' ? $notes : null,
             'label' => (string) ($item['label'] ?? $package->name),
             'unit_price' => round((float) $quote['unit'], 2),
-            'total' => (float) $quote['total'],
+            'total' => round((float) $quote['total'], 2),
         ];
 
         $items = array_values(array_filter(self::items(), fn ($row) => (int) ($row['package_id'] ?? 0) !== $packageId));

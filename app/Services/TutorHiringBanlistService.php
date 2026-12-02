@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\TutorHiringBan;
 use App\Models\User;
+use App\Support\InternationalPhone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -124,12 +125,7 @@ class TutorHiringBanlistService
             return true;
         }
 
-        $allowlist = $user->employeePermissionAllowlist();
-        if (is_array($allowlist) && ! empty(array_intersect(['hr', 'hr_recruitment', 'hr_desk'], $allowlist))) {
-            return true;
-        }
-
-        return $user->hasPermission('manage.users') && $user->is_employee;
+        return $user->hasPermission('manage.tutor-hiring');
     }
 
     public static function normalizeEmail(?string $email): ?string
@@ -141,8 +137,12 @@ class TutorHiringBanlistService
 
     public static function normalizePhone(?string $phone): ?string
     {
-        $phone = $phone !== null ? trim($phone) : '';
+        if ($phone === null || trim($phone) === '') {
+            return null;
+        }
 
-        return $phone !== '' ? $phone : null;
+        $normalized = InternationalPhone::normalize(trim($phone));
+
+        return $normalized ?? null;
     }
 }

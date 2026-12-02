@@ -8,12 +8,12 @@ use App\Services\PublicMediaStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-
 class PopupAdController extends Controller
 {
     public function index(Request $request)
     {
         $ads = PopupAd::orderBy('order')->orderByDesc('created_at')->paginate(15);
+
         return view('admin.marketing.popup-ads.index', compact('ads'));
     }
 
@@ -24,20 +24,7 @@ class PopupAdController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255', new \App\Rules\NoDemoPlaceholder],
-            'body' => ['required', 'string', 'max:5000', new \App\Rules\NoDemoPlaceholder],
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:'.config('upload_limits.max_upload_kb'),
-            'link_url' => 'nullable|url|max:500',
-            'cta_text' => ['nullable', 'string', 'max:100', new \App\Rules\NoDemoPlaceholder],
-            'page_keys' => 'required|array|min:1',
-            'page_keys.*' => ['string', \Illuminate\Validation\Rule::in(array_keys(PopupAd::PAGE_KEYS))],
-            'delay_seconds' => 'nullable|integer|min:0|max:600',
-            'starts_at' => 'required|date',
-            'duration_days' => 'required|integer|min:1|max:365',
-            'max_views_per_visitor' => 'required|integer|min:1|max:100',
-            'is_active' => 'sometimes|boolean',
-        ]);
+        $validated = $request->validate($this->popupAdValidationRules());
 
         $pageKeys = array_values(array_unique($validated['page_keys']));
         $startsAt = Carbon::parse($validated['starts_at']);
@@ -49,21 +36,16 @@ class PopupAdController extends Controller
 
         $payload = [
             'title' => $validated['title'],
-            'body' => $validated['body'],
-            'image' => $imagePath,
             'link_url' => $validated['link_url'] ?? null,
             'cta_text' => $validated['cta_text'] ?? null,
-            'page_key' => $pageKeys[0],
-            'delay_seconds' => (int) ($validated['delay_seconds'] ?? 30),
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'max_views_per_visitor' => (int) $validated['max_views_per_visitor'],
             'is_active' => $request->boolean('is_active', true),
             'order' => PopupAd::max('order') + 1,
         ];
-        if (Schema::hasColumn('popup_ads', 'page_keys')) {
-            $payload['page_keys'] = $pageKeys;
-        }
+
+        $this->mergePopupAdOptionalColumns($payload, $validated, $pageKeys, $imagePath, isUpdate: false);
 
         PopupAd::create($payload);
 
@@ -78,20 +60,7 @@ class PopupAdController extends Controller
 
     public function update(Request $request, PopupAd $popupAd)
     {
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255', new \App\Rules\NoDemoPlaceholder],
-            'body' => ['required', 'string', 'max:5000', new \App\Rules\NoDemoPlaceholder],
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:'.config('upload_limits.max_upload_kb'),
-            'link_url' => 'nullable|url|max:500',
-            'cta_text' => ['nullable', 'string', 'max:100', new \App\Rules\NoDemoPlaceholder],
-            'page_keys' => 'required|array|min:1',
-            'page_keys.*' => ['string', \Illuminate\Validation\Rule::in(array_keys(PopupAd::PAGE_KEYS))],
-            'delay_seconds' => 'nullable|integer|min:0|max:600',
-            'starts_at' => 'required|date',
-            'duration_days' => 'required|integer|min:1|max:365',
-            'max_views_per_visitor' => 'required|integer|min:1|max:100',
-            'is_active' => 'sometimes|boolean',
-        ]);
+        $validated = $request->validate($this->popupAdValidationRules());
 
         $pageKeys = array_values(array_unique($validated['page_keys']));
         $startsAt = Carbon::parse($validated['starts_at']);
@@ -99,27 +68,25 @@ class PopupAdController extends Controller
 
         $data = [
             'title' => $validated['title'],
-            'body' => $validated['body'],
             'link_url' => $validated['link_url'] ?? null,
             'cta_text' => $validated['cta_text'] ?? null,
-            'page_key' => $pageKeys[0],
-            'delay_seconds' => (int) ($validated['delay_seconds'] ?? 30),
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'max_views_per_visitor' => (int) $validated['max_views_per_visitor'],
             'is_active' => $request->boolean('is_active', true),
         ];
-        if (Schema::hasColumn('popup_ads', 'page_keys')) {
-            $data['page_keys'] = $pageKeys;
-        }
 
         if ($request->hasFile('image')) {
-            $data['image'] = PublicMediaStorage::store(
-                $request->file('image'),
-                'popup_ads',
-                $popupAd->image
-            );
+            if (Schema::hasColumn('popup_ads', 'image')) {
+                $data['image'] = PublicMediaStorage::store(
+                    $request->file('image'),
+                    'popup_ads',
+                    $popupAd->image
+                );
+            }
         }
+
+        $this->mergePopupAdOptionalColumns($data, $validated, $pageKeys, null, isUpdate: true);
 
         $popupAd->update($data);
 
@@ -131,7 +98,104 @@ class PopupAdController extends Controller
     {
         PublicMediaStorage::delete($popupAd->image);
         $popupAd->delete();
+
         return redirect()->route('admin.popup-ads.index')
             ->with('success', 'تم حذف الإعلان بنجاح');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function popupAdValidationRules(): array
+    {
+        $rules = [
+            'title' => ['required', 'string', 'max:255', new \App\Rules\NoDemoPlaceholder],
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:'.config('upload_limits.max_upload_kb'),
+            'link_url' => 'nullable|url|max:500',
+            'cta_text' => ['nullable', 'string', 'max:100', new \App\Rules\NoDemoPlaceholder],
+            'page_keys' => 'required|array|min:1',
+            'page_keys.*' => ['string', \Illuminate\Validation\Rule::in(array_keys(PopupAd::PAGE_KEYS))],
+            'starts_at' => 'required|date',
+            'duration_days' => 'required|integer|min:1|max:365',
+            'max_views_per_visitor' => 'required|integer|min:1|max:100',
+            'is_active' => 'sometimes|boolean',
+        ];
+
+        if (Schema::hasColumn('popup_ads', 'body')) {
+            $rules['body'] = ['required', 'string', 'max:5000', new \App\Rules\NoDemoPlaceholder];
+        }
+
+        if (Schema::hasColumn('popup_ads', 'delay_seconds')) {
+            $rules['delay_seconds'] = 'nullable|integer|min:0|max:600';
+        }
+
+        if ($this->popupAdImageColumnRequired()) {
+            $rules['image'] = [
+                'required',
+                'image',
+                'mimes:jpeg,png,jpg,gif,webp',
+                'max:'.config('upload_limits.max_upload_kb'),
+            ];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $validated
+     * @param  list<string>  $pageKeys
+     */
+    private function mergePopupAdOptionalColumns(
+        array &$payload,
+        array $validated,
+        array $pageKeys,
+        ?string $imagePath,
+        bool $isUpdate,
+    ): void {
+        if (Schema::hasColumn('popup_ads', 'body')) {
+            $payload['body'] = $validated['body'];
+        }
+
+        if (Schema::hasColumn('popup_ads', 'page_key')) {
+            $payload['page_key'] = $pageKeys[0];
+        }
+
+        if (Schema::hasColumn('popup_ads', 'page_keys')) {
+            $payload['page_keys'] = $pageKeys;
+        }
+
+        if (Schema::hasColumn('popup_ads', 'delay_seconds')) {
+            $payload['delay_seconds'] = (int) ($validated['delay_seconds'] ?? 30);
+        }
+
+        if (! Schema::hasColumn('popup_ads', 'image')) {
+            return;
+        }
+
+        if ($imagePath !== null) {
+            $payload['image'] = $imagePath;
+
+            return;
+        }
+
+        if (! $isUpdate && $this->popupAdImageColumnRequired()) {
+            $payload['image'] = '';
+        }
+    }
+
+    private function popupAdImageColumnRequired(): bool
+    {
+        if (! Schema::hasColumn('popup_ads', 'image')) {
+            return false;
+        }
+
+        foreach (Schema::getColumns('popup_ads') as $column) {
+            if (($column['name'] ?? '') === 'image') {
+                return ! ($column['nullable'] ?? true);
+            }
+        }
+
+        return false;
     }
 }

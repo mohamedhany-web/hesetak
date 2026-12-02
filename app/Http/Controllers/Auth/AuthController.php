@@ -446,9 +446,22 @@ class AuthController extends Controller
             ?: \App\Support\AppTimezone::normalize($request->input('timezone_auto'))
             ?: \App\Support\AppTimezone::normalize(session('pending_timezone'));
 
+        // عمود phone في users غير قابل لـ NULL على الإنتاج — إن لم يُدخل الطالب جواله نستخدم جوال ولي الأمر.
+        $accountPhone = $fullPhone ?: ($parentPhone['full'] ?? null);
+        if ($accountPhone === null || $accountPhone === '') {
+            return back()->withErrors([
+                'parent_phone' => __('auth.register_validation.parent_phone_required'),
+            ])->withInput()->with($formContext);
+        }
+        if ($fullPhone === null && User::where('phone', $accountPhone)->exists()) {
+            return back()->withErrors([
+                'parent_phone' => __('auth.register_validation.phone_taken'),
+            ])->withInput()->with($formContext);
+        }
+
         $userPayload = [
             'name' => $request->name,
-            'phone' => $fullPhone,
+            'phone' => $accountPhone,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => 'student',

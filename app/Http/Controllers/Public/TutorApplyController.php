@@ -146,13 +146,13 @@ class TutorApplyController extends Controller
         $application = TutorApplication::query()->where('user_id', $user->id)->orderByDesc('id')->first();
         $phoneWarning = null;
         if ($application) {
-            try {
-                $send = $this->otpService->sendBoth($application);
-                $phoneWarning = $send['phone']['warning'] ?? null;
-            } catch (ValidationException $e) {
+            $send = $this->otpService->sendBoth($application);
+            $phoneWarning = $send['phone']['warning'] ?? null;
+            if (! empty($send['email_errors'])) {
                 return redirect()
                     ->route('public.tutor.apply.verify')
-                    ->withErrors($e->errors());
+                    ->withErrors($send['email_errors'])
+                    ->with('phone_otp_warning', $phoneWarning);
             }
         }
 
@@ -172,6 +172,43 @@ class TutorApplyController extends Controller
         $application = $this->applicationForUser($user);
         if (! $this->otpService->requiresVerification($application)) {
             return redirect()->route('public.tutor.apply.profile');
+        }
+
+        $bootKey = 'tutor_apply_otp_boot_sent_'.$application->id;
+        if (! $request->session()->get($bootKey)) {
+            $needsEmail = $application->email_otp_verified_at === null
+                && ($application->email_otp_hash === null
+                    || $application->email_otp_expires_at === null
+                    || now()->gt($application->email_otp_expires_at));
+            $needsPhone = $application->phone_otp_verified_at === null
+                && ($application->phone_otp_hash === null
+                    || $application->phone_otp_expires_at === null
+                    || now()->gt($application->phone_otp_expires_at));
+
+            if ($needsEmail || $needsPhone) {
+                $request->session()->put($bootKey, true);
+                if ($needsEmail) {
+                    try {
+                        $this->otpService->sendEmailOtp($application);
+                    } catch (\Throwable $e) {
+                        Log::warning('tutor_apply_verify_boot_email_otp_failed', [
+                            'application_id' => $application->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
+                if ($needsPhone) {
+                    try {
+                        $this->otpService->sendPhoneOtp($application->fresh());
+                    } catch (\Throwable $e) {
+                        Log::warning('tutor_apply_verify_boot_phone_otp_failed', [
+                            'application_id' => $application->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
+                $application = $application->fresh();
+            }
         }
 
         return view('tutor.apply-verify', [

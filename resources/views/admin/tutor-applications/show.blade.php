@@ -266,8 +266,10 @@
                                 <a href="{{ route('admin.users.edit', $application->user) }}" class="btn-press inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-semibold text-ink hover:text-accent">إدارة المستخدم</a>
                                 @if($publicListed)
                                     <a href="{{ route('public.instructors.show', $application->user) }}" target="_blank" class="btn-press inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-white">الملف العام</a>
-                                @elseif($application->user->instructorProfile)
+                                @elseif($application->user->instructorProfile && Route::has('admin.personal-branding.show'))
                                     <a href="{{ route('admin.personal-branding.show', $application->user->instructorProfile) }}" class="btn-press inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-semibold text-ink hover:text-accent">ملف المطابقة</a>
+                                @elseif($application->user && ! $application->user->instructorProfile)
+                                    <span class="inline-flex h-9 items-center rounded-xl border border-dashed border-line px-3 text-xs text-muted" title="لم يُنشأ ملف مطابقة بعد">لا يوجد ملف مطابقة بعد</span>
                                 @endif
                             </div>
                         </div>
@@ -377,6 +379,7 @@
                 </article>
             @endif
 
+            @if(\Illuminate\Support\Facades\Schema::hasTable('tutor_hiring_banlist'))
             <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft space-y-3">
                 <h3 class="text-base font-semibold text-ink">حظر التقديم (بريد / جوال)</h3>
                 <p class="text-xs text-muted">يمنع إنشاء حساب جديد أو إكمال الطلب بنفس البريد أو الجوال. فك الحظر يتطلب موافقة أدمن وتوظيف.</p>
@@ -424,6 +427,7 @@
                     <button class="btn-press w-full rounded-xl bg-danger py-2.5 text-sm font-semibold text-white">تسجيل حظر على هذا المتقدم</button>
                 </form>
             </article>
+            @endif
 
             @if(in_array($application->status, ['interview_passed', 'contract_pending'], true)
                 || ((!($settings['require_interview'] ?? true)) && $application->status === 'pending'))

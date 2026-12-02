@@ -5,7 +5,7 @@
  */
 $_jldType    = $jsonldType ?? 'website';
 $_siteUrl    = rtrim(\App\Support\PublicSeo::absoluteUrl('/'), '/');
-$_logoUrl    = \App\Services\SeoAssets::ogImageUrl();
+$_logoUrl    = \App\Support\PublicSeo::forceAbsoluteUrl(\App\Services\SeoAssets::brandLogoUrl());
 $_siteName   = \App\Support\PublicSeo::brandPrimaryName();
 $_latinBrand = \App\Support\PublicSeo::brandLatinName();
 $_altNames   = \App\Support\PublicSeo::brandAlternateNames();

@@ -494,6 +494,7 @@ Route::post('/service-packages/custom/orders/{order}/fawaterak/pay', [\App\Http\
     ->name('public.service-packages.custom.fawaterak.pay');
 Route::get('/service-packages/{servicePackage}/teachers', [\App\Http\Controllers\Public\PackageBookingController::class, 'teachers'])->name('public.package-booking.teachers');
 Route::get('/service-packages/{servicePackage}/mixed-schedule', [\App\Http\Controllers\Public\PackageBookingController::class, 'mixedSchedule'])->name('public.package-booking.mixed-schedule');
+Route::get('/service-packages/{servicePackage}/mixed-schedule/slots', [\App\Http\Controllers\Public\PackageBookingController::class, 'mixedScheduleSlots'])->name('public.package-booking.mixed-schedule-slots');
 Route::get('/service-packages/{servicePackage}/teachers/{instructor}', [\App\Http\Controllers\Public\PackageBookingController::class, 'slots'])->name('public.package-booking.slots');
 Route::post('/service-packages/{servicePackage}/propose-slots', [\App\Http\Controllers\Public\PackageSlotProposalController::class, 'store'])->name('public.package-booking.propose');
 Route::post('/service-packages/{servicePackage}/cart', [\App\Http\Controllers\Public\PackageBookingController::class, 'addToCart'])->name('public.package-booking.add-cart');

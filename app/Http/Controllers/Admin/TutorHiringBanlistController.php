@@ -9,6 +9,7 @@ use App\Services\TutorHiringBanlistService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -34,6 +35,10 @@ class TutorHiringBanlistController extends Controller
 
     public function store(Request $request, TutorApplication $tutorApplication): RedirectResponse
     {
+        if (! Schema::hasTable('tutor_hiring_banlist')) {
+            return back()->with('error', 'جدول حظر التقديم غير متوفر حالياً.');
+        }
+
         $data = $request->validate([
             'email' => ['nullable', 'email', 'max:190'],
             'phone' => ['nullable', 'string', 'max:40'],

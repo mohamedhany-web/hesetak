@@ -121,12 +121,14 @@
                                                title="الملف العام">
                                                 <i class="fas fa-external-link-alt text-xs"></i>
                                             </a>
-                                        @elseif($app->user->instructorProfile)
+                                        @elseif($app->user->instructorProfile && Route::has('admin.personal-branding.show'))
                                             <a href="{{ route('admin.personal-branding.show', $app->user->instructorProfile) }}"
                                                class="btn-press inline-flex size-8 items-center justify-center rounded-lg border border-line text-muted transition hover:text-accent"
                                                title="ملف المطابقة">
                                                 <i class="fas fa-id-card text-xs"></i>
                                             </a>
+                                        @else
+                                            <span class="inline-flex size-8 items-center justify-center rounded-lg border border-dashed border-line text-muted opacity-60" title="لا يوجد ملف مطابقة"><i class="fas fa-id-card text-xs"></i></span>
                                         @endif
                                     @endif
                                 </div>

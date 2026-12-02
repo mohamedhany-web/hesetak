@@ -341,9 +341,13 @@ class WhatsAppService
     {
         // إزالة المسافات والرموز
         $phone = preg_replace('/[^0-9+]/', '', $phoneNumber);
-        
+
+        if (str_starts_with($phone, '+')) {
+            return preg_replace('/\D/', '', $phone);
+        }
+
         // إضافة رمز مصر إذا لم يكن موجوداً
-        if (!str_starts_with($phone, '+') && !str_starts_with($phone, '20')) {
+        if (! str_starts_with($phone, '20')) {
             if (str_starts_with($phone, '0')) {
                 $phone = '20' . substr($phone, 1);
             } else {
