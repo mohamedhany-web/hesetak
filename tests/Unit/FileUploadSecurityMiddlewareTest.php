@@ -32,6 +32,30 @@ class FileUploadSecurityMiddlewareTest extends TestCase
         $this->assertSame('ok', $response->getContent());
     }
 
+    public function test_attachments_field_allows_pdf(): void
+    {
+        $middleware = new FileUploadSecurityMiddleware(new SecurityService);
+        $mimes = new \ReflectionMethod($middleware, 'getAllowedMimes');
+        $allowed = $mimes->invoke($middleware, 'attachments');
+        $this->assertContains('application/pdf', $allowed);
+        $this->assertContains('pdf', $allowed);
+
+        $file = UploadedFile::fake()->create('homework.pdf', 120, 'application/pdf');
+        $request = Request::create('/student/assignments/4/submit', 'POST', [], [], [
+            'attachments' => [$file],
+        ]);
+
+        $called = false;
+        $response = $middleware->handle($request, function () use (&$called) {
+            $called = true;
+
+            return response('ok');
+        });
+
+        $this->assertTrue($called);
+        $this->assertSame('ok', $response->getContent());
+    }
+
     public function test_generic_file_field_allows_library_videos(): void
     {
         $middleware = new FileUploadSecurityMiddleware(new SecurityService);

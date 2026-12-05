@@ -200,6 +200,10 @@ class ExamController extends Controller
             $data[$field] = $request->has($field);
         }
 
+        if (Schema::hasColumn('exams', 'is_published')) {
+            $data['is_published'] = $request->boolean('is_published', $request->boolean('is_active', $exam->is_published));
+        }
+
         $exam->update($data);
 
         return redirect()->route('admin.exams.by-course', $exam->advanced_course_id)

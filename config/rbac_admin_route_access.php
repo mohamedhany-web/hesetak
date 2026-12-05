@@ -67,6 +67,7 @@ return [
         'academy-instructors' => ['manage.users', 'manage.personal-branding'],
         'marketing' => ['manage.coupons', 'manage.personal-branding', 'manage.popup-ads'],
         'packages' => ['manage.packages'],
+        'pricing-storefront' => ['manage.packages'],
         'service-packages' => ['manage.packages'],
         'service-package-pricing-rules' => ['manage.packages'],
         'student-entitlements' => ['manage.packages', 'manage.tutoring-groups', 'manage.users'],
@@ -107,7 +108,7 @@ return [
         'service-session-rates' => ['manage.packages'],
         'one-to-one-sessions' => ['manage.tutoring-groups', 'manage.courses'],
         'one-to-one-report-queue' => ['manage.tutoring-groups', 'manage.courses', 'manage.one-to-one'],
-        'platform-wallets' => ['manage.packages', 'manage.transactions', 'manage.wallets', 'view.wallets'],
+        'platform-wallets' => ['manage.packages', 'manage.transactions', 'manage.wallets', 'view.wallets', 'manage.payments', 'manage.invoices', 'view.financial-reports'],
         'parents' => ['manage.users', 'manage.students-accounts'],
         'teacher-switch' => ['manage.tutoring-groups', 'manage.courses', 'manage.users'],
         'transactions' => ['manage.transactions'],
@@ -124,6 +125,24 @@ return [
      */
     'exacts' => [
         'admin.api.nav-notifications' => ['admin.access', 'view.dashboard', 'manage.notifications'],
+        'admin.marketing.student-wallet-credit.create' => [
+            'manage.coupons',
+            'manage.wallets',
+            'view.wallets',
+            'manage.transactions',
+            'manage.packages',
+            'manage.payments',
+            'manage.invoices',
+        ],
+        'admin.marketing.student-wallet-credit.store' => [
+            'manage.coupons',
+            'manage.wallets',
+            'view.wallets',
+            'manage.transactions',
+            'manage.packages',
+            'manage.payments',
+            'manage.invoices',
+        ],
     ],
 
     /**

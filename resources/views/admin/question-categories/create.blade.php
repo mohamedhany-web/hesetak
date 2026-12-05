@@ -151,16 +151,24 @@
                         </div>
 
                         <!-- أزرار الحفظ -->
-                        <div class="flex items-center justify-end space-x-4 space-x-reverse pt-6 border-t border-gray-200">
+                        <div class="sticky bottom-0 z-10 -mx-6 -mb-6 mt-8 rounded-b-lg border-t border-gray-200 bg-gradient-to-l from-indigo-50 via-white to-white px-6 py-5 shadow-[0_-4px_24px_rgba(30,64,175,0.08)]">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p class="text-sm text-gray-600">
+                                <i class="fas fa-info-circle text-indigo-600 ml-1"></i>
+                                راجع البيانات ثم اضغط <strong class="text-gray-900">حفظ التصنيف</strong> لإضافته إلى بنك الأسئلة.
+                            </p>
+                            <div class="flex flex-wrap items-center justify-end gap-3">
                             <a href="{{ route('admin.question-categories.index') }}" 
-                               class="px-6 py-3 bg-gray-300 hover:bg-gray-400 text-gray-700 font-medium rounded-lg transition-colors">
+                               class="inline-flex items-center justify-center px-5 py-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold rounded-xl transition-colors">
                                 إلغاء
                             </a>
                             <button type="submit" 
-                                    class="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors">
-                                <i class="fas fa-save ml-2"></i>
+                                    class="inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold rounded-xl shadow-lg shadow-indigo-500/30 transition-colors">
+                                <i class="fas fa-save"></i>
                                 حفظ التصنيف
                             </button>
+                            </div>
+                            </div>
                         </div>
                     </div>
                 </form>

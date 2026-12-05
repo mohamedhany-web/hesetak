@@ -255,15 +255,19 @@ class MyCourseController extends Controller
         }
 
         // جلب الاختبارات المرتبة حسب الموضع في السايدبار
-        $sidebarExams = \App\Models\AdvancedExam::where('advanced_course_id', $course->id)
-            ->where('is_active', true)
+        $sidebarExams = \App\Models\Exam::query()
+            ->where('advanced_course_id', $course->id)
+            ->available()
             ->where(function ($q) {
                 $q->where('show_in_sidebar', true)
-                    ->orWhereNull('show_in_sidebar'); // للتوافق مع البيانات القديمة
+                    ->orWhereNull('show_in_sidebar');
             })
             ->orderByRaw('CASE WHEN sidebar_position IS NULL THEN 999 ELSE sidebar_position END ASC')
             ->orderBy('created_at', 'asc')
             ->get();
+
+        $questionBankCategories = \App\Services\StudentCourseQuestionBankService::categoriesForCourse($course);
+        $questionBankTotal = \App\Services\StudentCourseQuestionBankService::totalQuestionCount($course);
 
         return view('student.my-courses.learn', compact(
             'course',
@@ -274,6 +278,8 @@ class MyCourseController extends Controller
             'sections',
             'sectionDescriptions',
             'sidebarExams',
+            'questionBankCategories',
+            'questionBankTotal',
             'lesson',
             'nextItemByLectureId',
             'orphanLectures',

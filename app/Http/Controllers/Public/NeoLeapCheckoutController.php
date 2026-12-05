@@ -213,10 +213,12 @@ class NeoLeapCheckoutController extends Controller
                 $parsed = app(NeoLeapService::class)->parseCallbackTrandata($trandata);
                 $order = $this->resolveOrderFromCallback($parsed, $request);
                 if ($order && ($parsed['success'] ?? false) && $order->status === Order::STATUS_PENDING) {
-                    Log::warning('NeoLeap success payload posted to errorURL — not auto-approving', [
+                    Log::warning('NeoLeap success payload posted to errorURL — processing as success return', [
                         'order_id' => $order->id,
                         'track_id' => $parsed['track_id'] ?? null,
                     ]);
+
+                    return $this->handleCallback($request, expectSuccess: true);
                 }
             } catch (Throwable) {
                 // تجاهل فك التشفير في مسار الخطأ

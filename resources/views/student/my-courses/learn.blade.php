@@ -210,6 +210,43 @@
             </div>
 
             <div class="st-course-learn__curriculum focus-sidebar-content">
+                @php
+                    $questionBankCategories = $questionBankCategories ?? collect();
+                    $questionBankTotal = (int) ($questionBankTotal ?? 0);
+                @endphp
+                @if($questionBankTotal > 0 && Route::has('my-courses.question-bank'))
+                    <div class="mb-3">
+                        <div class="curriculum-section-header"
+                             :class="{ 'collapsed': isSectionCollapsed('sidebar-question-bank') }"
+                             @click="toggleSection('sidebar-question-bank')"
+                             role="button"
+                             tabindex="0">
+                            <span class="flex items-center gap-1.5">
+                                <i class="fas fa-database text-[#2A6BB5]/90 text-[10px]"></i>
+                                <span>{{ __('student_timeline.courses_learn_question_bank') }}</span>
+                                <span class="text-gray-500 text-[10px]">({{ $questionBankTotal }})</span>
+                            </span>
+                            <i class="fas fa-chevron-down curriculum-section-chevron"></i>
+                        </div>
+                        <div x-show="!isSectionCollapsed('sidebar-question-bank')" x-cloak x-transition>
+                            <a href="{{ route('my-courses.question-bank', $course) }}"
+                               class="curriculum-item block text-decoration-none">
+                                <div class="flex items-start gap-2">
+                                    <div class="w-6 h-6 bg-emerald-500 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <i class="fas fa-database text-white text-[10px]"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="curriculum-item-title">{{ __('student_timeline.courses_learn_open_question_bank') }}</div>
+                                        <div class="curriculum-item-meta">
+                                            <span>{{ $questionBankCategories->count() }} {{ __('student_timeline.courses_learn_question_bank_categories') }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                @endif
+
                 @if(isset($sidebarExams) && $sidebarExams->count() > 0)
                     <div class="mb-3">
                         <div class="curriculum-section-header"
@@ -778,7 +815,8 @@ function courseFocusMode() {
             this.lectureContent = '<div class="text-center p-8"><i class="fas fa-spinner fa-spin text-4xl text-[#1E4E8C] mb-4"></i><p class="text-gray-600">جاري تحميل الاختبار...</p></div>';
 
             try {
-                const response = await fetch(`/student/exams/${examId}`, {
+                const examShowBase = @json(url('/exams'));
+                const response = await fetch(examShowBase + '/' + examId, {
                     headers: {
                         'Accept': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
@@ -813,7 +851,7 @@ function courseFocusMode() {
                 }
 
                 html += '<div class="text-center mt-6 space-y-3">';
-                html += '<a href="/student/exams/' + examId + '" class="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-8 py-4 rounded-xl font-bold shadow-lg shadow-indigo-500/30 hover:shadow-xl transition-all duration-300 transform hover:scale-105">';
+                html += '<a href="' + @json(url('/exams')) + '/' + examId + '" class="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-8 py-4 rounded-xl font-bold shadow-lg shadow-indigo-500/30 hover:shadow-xl transition-all duration-300 transform hover:scale-105">';
                 html += '<i class="fas fa-play"></i>';
                 html += '<span>بدء الاختبار</span>';
                 html += '</a>';

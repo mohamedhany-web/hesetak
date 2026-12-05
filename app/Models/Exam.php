@@ -143,7 +143,13 @@ class Exam extends Model
     public function scopeAvailable($query)
     {
         return $query->where('is_active', true)
-                    ->where('is_published', true)
+                    ->where(function ($q) {
+                        $q->where('is_published', true)
+                            ->orWhere(function ($inner) {
+                                $inner->whereNotNull('advanced_course_id')
+                                    ->where('is_published', false);
+                            });
+                    })
                     ->where(function($q) {
                         $q->whereNull('start_time')
                           ->orWhere('start_time', '<=', now());
@@ -159,7 +165,11 @@ class Exam extends Model
      */
     public function isAvailable()
     {
-        if (!$this->is_active || !$this->is_published) {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        if (! $this->is_published && ! $this->advanced_course_id) {
             return false;
         }
 

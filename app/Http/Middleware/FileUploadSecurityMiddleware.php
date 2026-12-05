@@ -68,6 +68,13 @@ class FileUploadSecurityMiddleware
     {
         // أسماء حقول دقيقة أولاً — تجنّب مطابقة جزئية خاطئة (مثل id_document → document)
         $exactMap = [
+            'attachments' => [
+                'application/pdf', 'application/x-pdf', 'application/acrobat', 'application/vnd.adobe.pdf',
+                'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/zip', 'application/x-zip-compressed', 'application/x-rar-compressed', 'application/vnd.rar',
+                'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/octet-stream',
+                'pdf', 'doc', 'docx', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'gif', 'webp',
+            ],
             'photo' => ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'jpg', 'jpeg', 'png', 'gif', 'webp'],
             'id_document' => [
                 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf',

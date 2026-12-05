@@ -20,8 +20,52 @@
       'name_en' => $c['name_en'] ?? ($c['name_ar'] ?? ''),
       'placeholder' => $c['placeholder'] ?? '',
   ])->values()->all();
+  $registrationSubjects = $registrationSubjects ?? [];
+  $registrationYears = $registrationYears ?? [];
+  $oldSubjects = array_map('strval', (array) old('preferred_subject_ids', []));
 @endphp
-<div class="lasles-auth-card lasles-auth-card--wide" x-data="{ showPassword: false, showPasswordConfirm: false }">
+<div class="lasles-auth-card lasles-auth-card--wide" x-data="{
+  showPassword: false,
+  showPasswordConfirm: false,
+  otpSending: false,
+  otpMessage: '',
+  otpError: '',
+  async sendEmailOtp() {
+    const emailInput = document.getElementById('email');
+    const email = (emailInput?.value || '').trim();
+    this.otpMessage = '';
+    this.otpError = '';
+    if (!email) {
+      this.otpError = @js(__('auth.register_email_otp.email_first'));
+      return;
+    }
+    this.otpSending = true;
+    try {
+      const res = await fetch(@js(route('register.email-otp')), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || @js(csrf_token()),
+        },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        this.otpError = data.message || data.errors?.email?.[0] || @js(__('auth.register_email_otp.send_failed'));
+        return;
+      }
+      this.otpMessage = data.message || @js(__('auth.register_email_otp.sent'));
+      if (data.debug_code) {
+        this.otpMessage += ' (' + data.debug_code + ')';
+      }
+    } catch (e) {
+      this.otpError = @js(__('auth.register_email_otp.send_failed'));
+    } finally {
+      this.otpSending = false;
+    }
+  }
+}">
   <p class="lasles-auth-eyebrow">{{ __('auth.register_eyebrow') }}</p>
   <h1 class="lasles-auth-title">{!! __('auth.register_title_html') !!}</h1>
   <p class="lasles-auth-lead">{{ __('auth.register_subtitle') }}</p>
@@ -61,33 +105,46 @@
       @error('name')<p class="lasles-auth-error">{{ $message }}</p>@enderror
     </div>
 
-    @php
-      $academicYears = $academicYears ?? collect();
-      $gradesByYear = $gradesByYear ?? [];
-      $subjectsByYear = $subjectsByYear ?? [];
-      $curriculumTypes = $curriculumTypes ?? [];
-      $oldSubjects = array_map('strval', (array) old('preferred_subject_ids', []));
-    @endphp
     <div id="student-learning-fields"
       x-data="{
+        curriculumType: @js((string) old('preferred_curriculum_type', '')),
         yearId: @js((string) old('academic_year_id', '')),
         gradeId: @js((string) old('academic_grade_id', '')),
         selectedSubjects: @js($oldSubjects),
-        map: @js($gradesByYear),
-        subjectsMap: @js($subjectsByYear),
-        placeholder: @js(__('auth.academic_grade_placeholder')),
-        get grades() { return this.map[String(this.yearId)] || []; },
+        gradesMap: @js($gradesByYear ?? []),
+        years: @js($registrationYears),
+        subjects: @js($registrationSubjects),
+        gradePlaceholder: @js(__('auth.academic_grade_placeholder')),
+        stagePlaceholder: @js(__('auth.academic_stage_placeholder')),
+        get grades() { return this.gradesMap[String(this.yearId)] || []; },
         get hasGrades() { return this.grades.length > 0; },
-        get subjects() { return this.subjectsMap[String(this.yearId)] || []; },
-        get hasSubjects() { return this.subjects.length > 0; },
-        fillGrades() {
+        get filteredYears() {
+          if (!this.curriculumType) return this.years;
+          return this.years.filter((year) => {
+            const track = (year.curriculum_type || '').toLowerCase();
+            return track === '' || track === String(this.curriculumType).toLowerCase();
+          });
+        },
+        get visibleSubjects() {
+          const yearNum = this.yearId ? Number(this.yearId) : 0;
+          const track = String(this.curriculumType || '').toLowerCase();
+          return this.subjects.filter((subject) => {
+            const yearIds = subject.year_ids || [];
+            if (yearNum > 0 && yearIds.length > 0 && !yearIds.includes(yearNum)) return false;
+            const keys = (subject.curriculum_keys || []).map((k) => String(k).toLowerCase());
+            if (track !== '' && keys.length > 0 && !keys.includes(track)) return false;
+            return true;
+          });
+        },
+        get hasSubjects() { return this.visibleSubjects.length > 0; },
+        syncGrades() {
           const select = this.$refs.gradeSelect;
           if (!select) return;
           const current = String(this.gradeId || '');
           select.innerHTML = '';
           const empty = document.createElement('option');
           empty.value = '';
-          empty.textContent = this.placeholder;
+          empty.textContent = this.gradePlaceholder;
           select.appendChild(empty);
           this.grades.forEach((grade) => {
             const option = document.createElement('option');
@@ -101,20 +158,47 @@
             select.value = '';
           }
           select.required = this.hasGrades;
-          const allowed = this.subjects.map((s) => String(s.id));
+        },
+        syncSubjectsSelection() {
+          const allowed = this.visibleSubjects.map((s) => String(s.id));
           this.selectedSubjects = (this.selectedSubjects || []).filter((id) => allowed.includes(String(id)));
+        },
+        onCurriculumChange() {
+          const allowedYears = this.filteredYears.map((y) => String(y.id));
+          if (this.yearId && !allowedYears.includes(String(this.yearId))) {
+            this.yearId = '';
+          }
+          this.syncGrades();
+          this.syncSubjectsSelection();
+        },
+        onYearChange() {
+          this.syncGrades();
+          this.syncSubjectsSelection();
         }
       }"
-      x-init="fillGrades()"
+      x-init="syncGrades(); syncSubjectsSelection()"
     >
+      <div class="lasles-auth-field">
+        <label for="preferred_curriculum_type">{{ __('auth.curriculum_type') }}</label>
+        <select id="preferred_curriculum_type" name="preferred_curriculum_type" required class="lasles-auth-input @error('preferred_curriculum_type') has-error @enderror"
+                x-model="curriculumType" @change="onCurriculumChange()">
+          <option value="">{{ __('auth.curriculum_type_placeholder') }}</option>
+          @foreach($curriculumTypes as $key => $meta)
+            <option value="{{ $key }}" @selected((string) old('preferred_curriculum_type') === (string) $key)>{{ $meta['label'] ?? $key }}</option>
+          @endforeach
+        </select>
+        <p class="lasles-auth-hint">{{ __('auth.curriculum_type_hint') }}</p>
+        @error('preferred_curriculum_type')<p class="lasles-auth-error">{{ $message }}</p>@enderror
+      </div>
+
       <div class="lasles-auth-field">
         <label for="academic_year_id">{{ __('auth.academic_stage') }}</label>
         <select id="academic_year_id" name="academic_year_id" required class="lasles-auth-input @error('academic_year_id') has-error @enderror"
-                x-model="yearId" @change="fillGrades()">
-          <option value="">{{ __('auth.academic_stage_placeholder') }}</option>
-          @foreach($academicYears as $year)
-            <option value="{{ $year->id }}">{{ $year->name }}</option>
-          @endforeach
+                x-model="yearId" @change="onYearChange()">
+          <option value="" x-text="stagePlaceholder"></option>
+          <template x-for="year in filteredYears" :key="year.id">
+            <option :value="String(year.id)" x-text="year.name" :selected="String(yearId) === String(year.id)"></option>
+          </template>
         </select>
         <p class="lasles-auth-hint">{{ __('auth.academic_stage_hint') }}</p>
         @error('academic_year_id')<p class="lasles-auth-error">{{ $message }}</p>@enderror
@@ -133,7 +217,7 @@
       <div class="lasles-auth-field" id="preferred-subjects-field" x-show="hasSubjects" x-cloak>
         <label>{{ __('auth.preferred_subjects') }}</label>
         <div class="lasles-auth-choices">
-          <template x-for="subject in subjects" :key="subject.id">
+          <template x-for="subject in visibleSubjects" :key="subject.id">
             <label class="lasles-auth-choice">
               <input type="checkbox" name="preferred_subject_ids[]" :value="subject.id" x-model="selectedSubjects">
               <span x-text="subject.name"></span>
@@ -141,7 +225,7 @@
           </template>
         </div>
         <div style="margin-top:.65rem;display:flex;flex-wrap:wrap;gap:.5rem">
-          <button type="button" class="lasles-auth-linkbtn" @click="selectedSubjects = subjects.map((s) => String(s.id))">
+          <button type="button" class="lasles-auth-linkbtn" @click="selectedSubjects = visibleSubjects.map((s) => String(s.id))">
             {{ __('auth.preferred_subjects_select_all') }}
           </button>
           <button type="button" class="lasles-auth-linkbtn" @click="selectedSubjects = []" x-show="selectedSubjects.length">
@@ -160,18 +244,6 @@
              class="lasles-auth-input @error('birth_date') has-error @enderror">
       <p class="lasles-auth-hint">{{ __('auth.birth_date_hint') }}</p>
       @error('birth_date')<p class="lasles-auth-error">{{ $message }}</p>@enderror
-    </div>
-
-    <div class="lasles-auth-field">
-      <label for="preferred_curriculum_type">{{ __('auth.curriculum_type') }}</label>
-      <select id="preferred_curriculum_type" name="preferred_curriculum_type" required class="lasles-auth-input @error('preferred_curriculum_type') has-error @enderror">
-        <option value="">{{ __('auth.curriculum_type_placeholder') }}</option>
-        @foreach($curriculumTypes as $key => $meta)
-          <option value="{{ $key }}" @selected((string) old('preferred_curriculum_type') === (string) $key)>{{ $meta['label'] ?? $key }}</option>
-        @endforeach
-      </select>
-      <p class="lasles-auth-hint">{{ __('auth.curriculum_type_hint') }}</p>
-      @error('preferred_curriculum_type')<p class="lasles-auth-error">{{ $message }}</p>@enderror
     </div>
 
     @include('auth.partials.phone-field', [
@@ -209,6 +281,34 @@
         >
       </div>
       @error('email')<p class="lasles-auth-error">{{ $message }}</p>@enderror
+    </div>
+
+    <div class="lasles-auth-field">
+      <label for="email_otp">{{ __('auth.register_email_otp.label') }}</label>
+      <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch">
+        <input
+          type="text"
+          name="email_otp"
+          id="email_otp"
+          value="{{ old('email_otp') }}"
+          required
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="6"
+          autocomplete="one-time-code"
+          dir="ltr"
+          placeholder="000000"
+          class="lasles-auth-input @error('email_otp') has-error @enderror"
+          style="flex:1;min-width:10rem"
+        >
+        <button type="button" class="lasles-auth-submit" style="width:auto;min-height:2.75rem;padding-inline:1rem" @click="sendEmailOtp()" :disabled="otpSending">
+          <span x-text="otpSending ? @js(__('auth.register_email_otp.sending')) : @js(__('auth.register_email_otp.send'))"></span>
+        </button>
+      </div>
+      <p class="lasles-auth-hint">{{ __('auth.register_email_otp.hint') }}</p>
+      <p class="lasles-auth-hint" style="color:#0d6b52" x-show="otpMessage" x-text="otpMessage" x-cloak></p>
+      <p class="lasles-auth-error" x-show="otpError" x-text="otpError" x-cloak></p>
+      @error('email_otp')<p class="lasles-auth-error">{{ $message }}</p>@enderror
     </div>
 
     <div class="lasles-auth-field">

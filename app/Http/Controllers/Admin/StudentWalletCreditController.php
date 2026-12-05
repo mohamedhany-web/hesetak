@@ -6,11 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\PlatformNotifier;
+use App\Support\RbacAdminRouteAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class StudentWalletCreditController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            $routeName = $request->route()?->getName() ?? 'admin.marketing.student-wallet-credit.create';
+            RbacAdminRouteAccess::authorizeAdminRoute($request->user(), $routeName);
+
+            return $next($request);
+        });
+    }
+
     public function create(Request $request)
     {
         $search = trim((string) $request->query('search', ''));

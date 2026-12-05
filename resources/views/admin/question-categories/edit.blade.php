@@ -166,7 +166,7 @@
                                 إلغاء
                             </a>
                             <button type="submit" 
-                                    class="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors">
+                                    class="inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-base font-bold rounded-xl shadow-lg shadow-indigo-500/30 transition-colors">
                                 <i class="fas fa-save ml-2"></i>
                                 حفظ التعديلات
                             </button>

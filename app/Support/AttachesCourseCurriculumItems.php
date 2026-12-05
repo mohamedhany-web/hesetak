@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\AdvancedExam;
 use App\Models\Assignment;
 use App\Models\CourseSection;
 use App\Models\CurriculumItem;
@@ -78,13 +77,6 @@ final class AttachesCourseCurriculumItems
                 })
                 ->orderBy('id')
                 ->each(fn (Assignment $assignment) => self::attach($courseId, $assignment, 'الواجبات'));
-        }
-
-        if (Schema::hasTable('advanced_exams')) {
-            AdvancedExam::query()
-                ->where('advanced_course_id', $courseId)
-                ->orderBy('id')
-                ->each(fn (AdvancedExam $exam) => self::attach($courseId, $exam, 'الامتحانات'));
         }
 
         if (Schema::hasTable('exams') && Schema::hasColumn('exams', 'advanced_course_id')) {

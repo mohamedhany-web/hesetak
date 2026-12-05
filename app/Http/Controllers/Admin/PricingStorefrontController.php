@@ -9,6 +9,7 @@ use App\Models\ServicePackage;
 use App\Services\PricingStorefrontCatalog;
 use App\Services\PublicMediaStorage;
 use App\Support\HesetakMatchCatalog;
+use App\Support\RbacAdminRouteAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -23,10 +24,8 @@ class PricingStorefrontController extends Controller
     public function __construct()
     {
         $this->middleware(function ($request, $next) {
-            $user = $request->user();
-            if (! $user || (! $user->isAdmin() && ! $user->hasPermission('manage.packages'))) {
-                abort(403);
-            }
+            $routeName = $request->route()?->getName() ?? 'admin.pricing-storefront.index';
+            RbacAdminRouteAccess::authorizeAdminRoute($request->user(), $routeName);
 
             return $next($request);
         });

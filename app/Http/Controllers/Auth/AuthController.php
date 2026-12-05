@@ -51,7 +51,8 @@ class AuthController extends Controller
         $authBackgroundUrl = \App\Providers\AppServiceProvider::authBackgroundUrl();
         $academicYears = \App\Support\StudentLearningProfile::publicYears();
         $gradesByYear = \App\Support\StudentLearningProfile::gradesByYearMap($academicYears);
-        $subjectsByYear = $this->subjectsByYearMap($academicYears);
+        $registrationSubjects = $this->registrationSubjectsCatalog($academicYears);
+        $registrationYears = $this->registrationYearsPayload($academicYears);
         $curriculumTypes = \App\Support\HesetakMatchCatalog::curriculumTypes();
 
         $response = response()->view('auth.register', compact(
@@ -61,7 +62,8 @@ class AuthController extends Controller
             'pendingReferralCode',
             'academicYears',
             'gradesByYear',
-            'subjectsByYear',
+            'registrationSubjects',
+            'registrationYears',
             'curriculumTypes'
         ));
 
@@ -71,6 +73,25 @@ class AuthController extends Controller
         );
 
         return $response->withCookie($referralService->queueDeviceFingerprintCookie($deviceFingerprint));
+    }
+
+    public function sendRegisterEmailOtp(Request $request, \App\Services\RegistrationEmailOtpService $otpService)
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ], [
+            'email.required' => __('auth.register_validation.email_required'),
+            'email.email' => __('auth.register_validation.email_invalid'),
+        ]);
+
+        $email = strtolower(trim((string) $validated['email']));
+        $debugCode = $otpService->send($email);
+
+        return response()->json([
+            'ok' => true,
+            'message' => __('auth.register_email_otp.sent'),
+            'debug_code' => $debugCode,
+        ]);
     }
 
     public function login(Request $request)
@@ -338,6 +359,7 @@ class AuthController extends Controller
             'preferred_curriculum_type' => ['required', 'string', 'max:40'],
             'preferred_subject_ids' => ['nullable', 'array'],
             'preferred_subject_ids.*' => ['integer', 'exists:academic_subjects,id'],
+            'email_otp' => ['required', 'string', 'max:10'],
             'birth_date' => ['nullable', 'date', 'before:today'],
         ], [
             'name.required' => __('auth.register_validation.name_required'),
@@ -359,18 +381,21 @@ class AuthController extends Controller
         $defaultCountry = collect($countries)->firstWhere('code', config('phone_countries.default_country', 'SA'));
         $academicYears = \App\Support\StudentLearningProfile::publicYears();
         $gradesByYear = \App\Support\StudentLearningProfile::gradesByYearMap($academicYears);
-        $subjectsByYear = $this->subjectsByYearMap($academicYears);
+        $registrationSubjects = $this->registrationSubjectsCatalog($academicYears);
+        $registrationYears = $this->registrationYearsPayload($academicYears);
         $curriculumTypes = \App\Support\HesetakMatchCatalog::curriculumTypes();
+        $registerViewData = compact(
+            'phoneCountries',
+            'defaultCountry',
+            'academicYears',
+            'gradesByYear',
+            'registrationSubjects',
+            'registrationYears',
+            'curriculumTypes'
+        );
 
         if ($validator->fails()) {
-            return back()->withErrors($validator)->withInput()->with(compact(
-                'phoneCountries',
-                'defaultCountry',
-                'academicYears',
-                'gradesByYear',
-                'subjectsByYear',
-                'curriculumTypes'
-            ));
+            return back()->withErrors($validator)->withInput()->with($registerViewData);
         }
 
         $curriculumKey = \App\Support\HesetakMatchCatalog::allowedCurriculumTypeKeys();
@@ -378,14 +403,24 @@ class AuthController extends Controller
         if (! in_array($preferredCurriculum, $curriculumKey, true)) {
             return back()->withErrors([
                 'preferred_curriculum_type' => __('auth.register_validation.curriculum_type_invalid'),
-            ])->withInput()->with(compact('phoneCountries', 'defaultCountry', 'academicYears', 'gradesByYear', 'subjectsByYear', 'curriculumTypes'));
+            ])->withInput()->with($registerViewData);
         }
 
         $yearId = (int) $request->input('academic_year_id');
         if (! $academicYears->contains('id', $yearId)) {
             return back()->withErrors([
                 'academic_year_id' => __('auth.register_validation.academic_year_unavailable'),
-            ])->withInput()->with(compact('phoneCountries', 'defaultCountry', 'academicYears', 'gradesByYear', 'subjectsByYear', 'curriculumTypes'));
+            ])->withInput()->with($registerViewData);
+        }
+
+        $selectedYear = $academicYears->firstWhere('id', $yearId);
+        if ($selectedYear && \Illuminate\Support\Facades\Schema::hasColumn('academic_years', 'curriculum_type')) {
+            $yearTrack = strtolower(trim((string) ($selectedYear->curriculum_type ?? '')));
+            if ($yearTrack !== '' && $yearTrack !== $preferredCurriculum) {
+                return back()->withErrors([
+                    'academic_year_id' => __('auth.register_validation.academic_year_curriculum_mismatch'),
+                ])->withInput()->with($registerViewData);
+            }
         }
 
         $gradeOptions = $gradesByYear[(string) $yearId] ?? [];
@@ -395,20 +430,22 @@ class AuthController extends Controller
             if (! $gradeId || ! in_array($gradeId, $gradeIds, true)) {
                 return back()->withErrors([
                     'academic_grade_id' => __('auth.register_validation.academic_grade_pick'),
-                ])->withInput()->with(compact('phoneCountries', 'defaultCountry', 'academicYears', 'gradesByYear', 'subjectsByYear', 'curriculumTypes'));
+                ])->withInput()->with($registerViewData);
             }
         } else {
             $gradeId = null;
         }
 
-        $formContext = compact(
-            'phoneCountries',
-            'defaultCountry',
-            'academicYears',
-            'gradesByYear',
-            'subjectsByYear',
-            'curriculumTypes'
-        );
+        $formContext = $registerViewData;
+
+        try {
+            app(\App\Services\RegistrationEmailOtpService::class)->assertVerifiedForRegistration(
+                (string) $request->input('email'),
+                (string) $request->input('email_otp')
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput()->with($formContext);
+        }
 
         $fullPhone = null;
         if ($request->filled('phone')) {
@@ -488,8 +525,8 @@ class AuthController extends Controller
                 ->unique()
                 ->values()
                 ->all();
-            $allowedForYear = collect($subjectsByYear[(string) $yearId] ?? [])->pluck('id')->map(fn ($id) => (int) $id)->all();
-            $userPayload['preferred_subject_ids'] = array_values(array_intersect($subjectIds, $allowedForYear));
+            $allowedForRegistration = $this->allowedSubjectIdsForRegistration($yearId, $preferredCurriculum, $academicYears);
+            $userPayload['preferred_subject_ids'] = array_values(array_intersect($subjectIds, $allowedForRegistration));
         }
 
         $user = User::create($userPayload);
@@ -577,31 +614,86 @@ class AuthController extends Controller
      * @param  \Illuminate\Support\Collection<int, \App\Models\AcademicYear>  $years
      * @return array<string, list<array{id:int,name:string}>>
      */
-    protected function subjectsByYearMap($years): array
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\AcademicYear>  $years
+     * @return list<array{id:int,name:string,year_ids:list<int>,curriculum_keys:list<string>}>
+     */
+    protected function registrationSubjectsCatalog($years): array
     {
         if (! \Illuminate\Support\Facades\Schema::hasTable('academic_subjects')) {
             return [];
         }
 
-        $map = [];
+        $byId = [];
         foreach ($years as $year) {
-            // نفس منطق الكتالوج: مواد المرحلة + مواد عامة (academic_year_id فارغ)
-            $map[(string) $year->id] = \App\Models\AcademicSubject::query()
+            $yearId = (int) $year->id;
+            $rows = \App\Models\AcademicSubject::query()
                 ->active()
-                ->where(function ($q) use ($year) {
+                ->where(function ($q) use ($yearId) {
                     $q->whereNull('academic_year_id')
-                        ->orWhere(function ($inner) use ($year) {
-                            $inner->forYear((int) $year->id);
+                        ->orWhere(function ($inner) use ($yearId) {
+                            $inner->forYear($yearId);
                         });
                 })
                 ->ordered()
-                ->get(['id', 'name'])
-                ->map(fn ($s) => ['id' => (int) $s->id, 'name' => (string) $s->name])
-                ->values()
-                ->all();
+                ->get();
+
+            foreach ($rows as $subject) {
+                $id = (int) $subject->id;
+                if (! isset($byId[$id])) {
+                    $byId[$id] = [
+                        'id' => $id,
+                        'name' => (string) $subject->name,
+                        'year_ids' => [],
+                        'curriculum_keys' => $subject->curriculumTypeKeys(),
+                    ];
+                }
+                if (! in_array($yearId, $byId[$id]['year_ids'], true)) {
+                    $byId[$id]['year_ids'][] = $yearId;
+                }
+            }
         }
 
-        return $map;
+        return array_values($byId);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\AcademicYear>  $years
+     * @return list<array{id:int,name:string,curriculum_type:string}>
+     */
+    protected function registrationYearsPayload($years): array
+    {
+        return $years
+            ->map(fn ($year) => [
+                'id' => (int) $year->id,
+                'name' => (string) $year->name,
+                'curriculum_type' => strtolower(trim((string) ($year->curriculum_type ?? ''))),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, \App\Models\AcademicYear>  $years
+     * @return list<int>
+     */
+    protected function allowedSubjectIdsForRegistration(int $yearId, string $curriculum, $years): array
+    {
+        $curriculum = strtolower(trim($curriculum));
+        $ids = [];
+        foreach ($this->registrationSubjectsCatalog($years) as $row) {
+            $yearIds = $row['year_ids'] ?? [];
+            if ($yearIds !== [] && ! in_array($yearId, $yearIds, true)) {
+                continue;
+            }
+            $keys = $row['curriculum_keys'] ?? [];
+            if ($keys !== [] && ! in_array($curriculum, $keys, true)) {
+                continue;
+            }
+            $ids[] = (int) $row['id'];
+        }
+
+        return $ids;
     }
 
     /**

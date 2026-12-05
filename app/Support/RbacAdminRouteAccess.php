@@ -45,6 +45,10 @@ final class RbacAdminRouteAccess
 
     public static function userMayAccessAdminRoute(User $user, ?string $routeName): bool
     {
+        if (self::bypassesRbacRouteRestrictions($user)) {
+            return true;
+        }
+
         $required = self::permissionsForRoute($routeName);
         if ($required === null) {
             return false;
@@ -56,6 +60,31 @@ final class RbacAdminRouteAccess
         }
 
         return false;
+    }
+
+    /**
+     * مطابق لمنطق RestrictRbacEmployeeAdminRoutes (مدير عام / أدمن بلا أدوار RBAC).
+     */
+    public static function bypassesRbacRouteRestrictions(User $user): bool
+    {
+        if (in_array((string) $user->role, ['super_admin', 'admin'], true)) {
+            return true;
+        }
+
+        return method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin();
+    }
+
+    public static function authorizeAdminRoute(?User $user, string $routeName): void
+    {
+        if ($user === null) {
+            abort(403, 'يجب تسجيل الدخول للوصول إلى هذا القسم.');
+        }
+
+        if (self::userMayAccessAdminRoute($user, $routeName)) {
+            return;
+        }
+
+        abort(403, 'ليس لديك صلاحية الوصول إلى هذا القسم.');
     }
 
     /**

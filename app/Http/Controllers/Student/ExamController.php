@@ -23,6 +23,7 @@ class ExamController extends Controller
         $availableExams = Exam::whereIn('advanced_course_id', $onlineCourseIds)
             ->available()
             ->with(['course.academicSubject', 'lesson'])
+            ->withCount(['examQuestions as questions_count'])
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -46,12 +47,20 @@ class ExamController extends Controller
 
         // التحقق من إمكانية الوصول (أونلاين)
         $canAccess = StudentCourseAccessService::canAccessCourse($user, $exam->advanced_course_id);
-        if (!$canAccess) {
+        if (! $canAccess) {
+            if (request()->wantsJson() || request()->ajax()) {
+                return response()->json(['message' => 'غير مصرح لك بالوصول لهذا الامتحان'], 403);
+            }
+
             return redirect()->route('my-courses.index')
                 ->with('error', 'غير مصرح لك بالوصول لهذا الامتحان');
         }
 
-        if (!$exam->isAvailable()) {
+        if (! $exam->isAvailable()) {
+            if (request()->wantsJson() || request()->ajax()) {
+                return response()->json(['message' => 'الامتحان غير متاح حالياً'], 403);
+            }
+
             return redirect()->route('student.exams.index')
                 ->with('error', 'الامتحان غير متاح حالياً');
         }

@@ -122,14 +122,23 @@
             @endif
         </article>
     @else
+        @php
+            $grantRoute = 'admin.marketing.student-wallet-credit.create';
+            $adminUser = auth()->user();
+            $canOpenGrant = $adminUser
+                && Route::has($grantRoute)
+                && \App\Support\RbacAdminRouteAccess::userMayAccessAdminRoute($adminUser, $grantRoute);
+        @endphp
         <article class="rounded-2xl border border-line bg-surface p-6 shadow-soft">
             <h3 class="text-base font-semibold text-ink">منح رصيد تسويقي للطالب</h3>
             <p class="mt-1 text-sm text-muted">انتقل إلى أداة منح رصيد المحفظة/الباقة الحالية.</p>
-            @if(Route::has('admin.marketing.student-wallet-credit.create'))
-                <a href="{{ route('admin.marketing.student-wallet-credit.create') }}"
+            @if($canOpenGrant)
+                <a href="{{ route($grantRoute) }}"
                    class="btn-press mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-medium text-white">
                     <i class="fas fa-gift"></i> فتح منح رصيد الطالب
                 </a>
+            @elseif(Route::has($grantRoute))
+                <p class="mt-4 text-sm text-amber-800">ليس لديك صلاحية فتح أداة المنح. اطلب صلاحية إدارة المحافظ أو المعاملات من المسؤول.</p>
             @else
                 <p class="mt-4 text-sm text-rose-700">مسار المنح غير متاح حالياً.</p>
             @endif

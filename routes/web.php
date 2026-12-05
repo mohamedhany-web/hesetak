@@ -707,6 +707,9 @@ Route::middleware(['guest', 'guest-only'])->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware(ThrottleRequests::using('auth-login'));
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register/email-otp', [AuthController::class, 'sendRegisterEmailOtp'])
+        ->middleware(ThrottleRequests::using('auth-register'))
+        ->name('register.email-otp');
     Route::post('/register', [AuthController::class, 'register'])->middleware(ThrottleRequests::using('auth-register'));
     // نسيت كلمة المرور: طلب رابط إعادة التعيين + صفحة تعيين كلمة مرور جديدة
     Route::get('/forgot-password', [\App\Http\Controllers\Auth\ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
@@ -823,6 +826,15 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
 
             return app(\App\Http\Controllers\Student\MyCourseController::class)->learn($course, $request);
         })->middleware(['ownership:course,course'])->name('my-courses.learn');
+        Route::get('/my-courses/{course}/question-bank', [\App\Http\Controllers\Student\CourseQuestionBankController::class, 'index'])
+            ->middleware(['ownership:course,course'])
+            ->name('my-courses.question-bank');
+        Route::get('/my-courses/{course}/question-bank/categories/{category}', [\App\Http\Controllers\Student\CourseQuestionBankController::class, 'category'])
+            ->middleware(['ownership:course,course'])
+            ->name('my-courses.question-bank.category');
+        Route::post('/my-courses/{course}/question-bank/questions/{question}/check', [\App\Http\Controllers\Student\CourseQuestionBankController::class, 'checkAnswer'])
+            ->middleware(['ownership:course,course'])
+            ->name('my-courses.question-bank.check');
         Route::get('/my-courses/{course}/lectures/{lecture}', [\App\Http\Controllers\Student\MyCourseController::class, 'getLectureData'])
             ->middleware(['ownership:course,course'])
             ->name('my-courses.lectures.show');

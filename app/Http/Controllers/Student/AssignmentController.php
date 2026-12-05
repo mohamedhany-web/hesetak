@@ -488,7 +488,12 @@ class AssignmentController extends Controller
         $validated = $request->validate([
             'content' => 'nullable|string|max:65535',
             'attachments' => 'nullable|array|max:'.self::MAX_SUBMISSION_ATTACHMENTS,
-            'attachments.*' => 'file|max:'.self::MAX_SUBMISSION_FILE_KB.'|mimes:pdf,doc,docx,zip,rar,jpg,jpeg,png,gif,webp',
+            'attachments.*' => [
+                'file',
+                'max:'.self::MAX_SUBMISSION_FILE_KB,
+                'mimetypes:application/pdf,application/x-pdf,application/octet-stream,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip,application/x-zip-compressed,application/x-rar-compressed,application/vnd.rar,image/jpeg,image/png,image/gif,image/webp',
+                'mimes:pdf,doc,docx,zip,rar,jpg,jpeg,png,gif,webp',
+            ],
             'direct_file_tokens' => 'nullable|array|max:'.self::MAX_SUBMISSION_ATTACHMENTS,
             'direct_file_tokens.*' => 'string|size:64',
         ], [
