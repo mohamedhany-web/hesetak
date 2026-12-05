@@ -570,6 +570,21 @@ class PackageBookingController extends Controller
      */
     private function subjectsForSelection(ServicePackage $package, ?int $yearId, string $curriculum, bool $userFiltered)
     {
+        // الباقة المتنوعة: دائماً مواد الباقة المرتبطة فقط — لا نرجع لكتالوج المرحلة الكامل (79+).
+        if ($package->isMixedPackage()) {
+            $allPackage = $this->packageSubjectsFor($package, null, '');
+            if ($allPackage->isEmpty()) {
+                return collect();
+            }
+            if ($yearId || $curriculum !== '') {
+                $filtered = $this->packageSubjectsFor($package, $yearId, $curriculum);
+                // إن صفّى الفلتر كل شيء نعرض مواد الباقة كاملة بدل كتالوج عام.
+                return $filtered->isNotEmpty() ? $filtered : $allPackage;
+            }
+
+            return $allPackage;
+        }
+
         if (! $userFiltered) {
             $fromPackage = $this->packageSubjectsFor($package, $yearId, $curriculum);
             if ($fromPackage->isNotEmpty()) {
@@ -586,7 +601,7 @@ class PackageBookingController extends Controller
             ->when($yearId, fn ($q) => $q->forYear($yearId))
             ->when($curriculum !== '', fn ($q) => $q->forCurriculumType($curriculum))
             ->ordered()
-            ->limit(200)
+            ->limit(500)
             ->get(['id', 'name', 'slug', 'academic_year_id', 'curriculum_type']);
     }
 

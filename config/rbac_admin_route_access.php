@@ -73,7 +73,7 @@ return [
         'payments' => ['manage.payments'],
         'performance' => ['manage.performance'],
         'permissions' => ['manage.permissions', 'users.permissions'],
-        'personal-branding' => ['manage.personal-branding'],
+        'personal-branding' => ['manage.personal-branding', 'manage.tutor-hiring', 'manage.users'],
         'curriculum-types' => ['manage.personal-branding', 'manage.academic-years'],
         'popup-ads' => ['manage.popup-ads'],
         'profile' => ['admin.access', 'view.dashboard'],
@@ -130,7 +130,8 @@ return [
      * بعد تسجيل الدخول: أول مسار admin يُفتح إن وُجدت الصلاحية (بالترتيب)
      */
     'post_login_admin_routes' => [
-        ['permission' => 'admin.access', 'route' => 'admin.dashboard'],
+        ['permission' => 'view.dashboard', 'route' => 'admin.dashboard'],
+        ['permission' => 'admin.access', 'route' => 'admin.profile'],
         ['permission' => 'manage.courses', 'route' => 'admin.advanced-courses.index'],
         ['permission' => 'manage.users', 'route' => 'admin.users.index'],
         ['permission' => 'manage.students-accounts', 'route' => 'admin.students-accounts.index'],

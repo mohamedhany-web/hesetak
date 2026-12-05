@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'مراجعة الملف التعريفي - ' . ($personal_branding->user->name ?? ''))
+@section('title', 'مراجعة الملف التعريفي - ' . ($personal_branding->user?->name ?? 'مدرب'))
 @section('page_title', 'مراجعة الملف التعريفي')
 
 @section('content')
@@ -16,14 +16,7 @@
         default => 'border-line bg-canvas text-muted',
     };
 
-    $consultDefaults = \Illuminate\Support\Facades\Schema::hasTable('consultation_settings')
-        ? \App\Models\ConsultationSetting::current()
-        : new \App\Models\ConsultationSetting([
-            'default_price' => 500,
-            'default_duration_minutes' => 30,
-            'payment_instructions' => null,
-            'is_active' => true,
-        ]);
+    $consultDefaults = \App\Models\ConsultationSetting::current();
 @endphp
 
 <div class="space-y-5">
@@ -41,13 +34,13 @@
     <nav class="flex flex-wrap items-center gap-1 text-sm text-muted">
         <a href="{{ route('admin.personal-branding.index') }}" class="font-medium text-accent hover:underline">التسويق الشخصي</a>
         <span>/</span>
-        <span class="text-ink">{{ $personal_branding->user->name ?? 'مدرب' }}</span>
+        <span class="text-ink">{{ $personal_branding->user?->name ?? 'مدرب' }}</span>
     </nav>
 
     <section class="flex flex-wrap items-end justify-between gap-4">
         <div class="min-w-0">
             <p class="text-xs font-medium text-muted">التسويق · المدربين</p>
-            <h2 class="mt-1 text-2xl font-semibold tracking-tight text-ink md:text-[28px]">الملف التعريفي — {{ $personal_branding->user->name }}</h2>
+            <h2 class="mt-1 text-2xl font-semibold tracking-tight text-ink md:text-[28px]">الملف التعريفي — {{ $personal_branding->user?->name ?? 'مدرب' }}</h2>
             <span class="mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold {{ $statusBadge }}">
                 <span class="size-1.5 rounded-full bg-current"></span>
                 {{ \App\Models\InstructorProfile::statusLabel($personal_branding->status) }}
@@ -125,7 +118,7 @@
                             </div>
                         @endif
                         <div class="space-y-1">
-                            <p class="text-sm text-muted">البريد: <span class="font-medium text-ink">{{ $personal_branding->user->email ?? '—' }}</span></p>
+                            <p class="text-sm text-muted">البريد: <span class="font-medium text-ink">{{ $personal_branding->user?->email ?? '—' }}</span></p>
                             <p class="text-sm text-muted">تاريخ التقديم: <span class="font-medium tabular-nums text-ink">{{ $personal_branding->submitted_at ? $personal_branding->submitted_at->format('Y-m-d H:i') : '—' }}</span></p>
                             @if($personal_branding->reviewed_at)
                                 <p class="text-sm text-muted">تمت المراجعة: <span class="font-medium tabular-nums text-ink">{{ $personal_branding->reviewed_at->format('Y-m-d H:i') }}</span> — {{ $personal_branding->reviewedByUser->name ?? '' }}</p>

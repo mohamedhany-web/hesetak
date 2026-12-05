@@ -9,17 +9,17 @@
  */
 return [
     'intro' => [
-        'لوحة التحكم والملف الشخصي تظهران لمن يملك حق الدخول إلى مسارات الإدارة (middleware).',
-        'صلاحية view.dashboard تُضاف تلقائياً عند حفظ الدور.',
+        'الملف الشخصي وبقية أقسام الإدارة تظهر لمن يملك admin.access (يُضاف تلقائياً عند حفظ أي صلاحيات على دور غير معلم/طالب).',
+        'إلغاء view.dashboard يخفي فقط «لوحة التحكم» و«ذكاء الأكاديمية» — بقية القائمة ونفس هيكل لوحة الإدارة تبقى.',
         'صلاحيات «الطالب» و«المدرب» في الجدول لا تظهر في هذا السايدبار — تُعرض أسفل الصفحة ضمن «صلاحيات أخرى».',
     ],
     'sections' => [
         [
             'title' => 'روابط علوية',
             'items' => [
-                ['label' => 'تحليلات وتوجهات الأكاديمية', 'permissions' => ['view.dashboard', 'admin.access', 'view.reports'], 'note' => 'قسم قرار لحظي في أعلى السايدبار'],
-                ['label' => 'لوحة التحكم', 'permissions' => ['view.dashboard', 'admin.access']],
-                ['label' => 'الملف الشخصي', 'permissions' => ['view.dashboard', 'admin.access']],
+                ['label' => 'تحليلات وتوجهات الأكاديمية', 'permissions' => ['view.dashboard'], 'note' => 'يظهر مع view.dashboard و(view.statistics أو view.reports)'],
+                ['label' => 'لوحة التحكم', 'permissions' => ['view.dashboard']],
+                ['label' => 'الملف الشخصي', 'permissions' => ['admin.access'], 'note' => 'دخول لوحة الإدارة — يُضاف تلقائياً مع أي صلاحيات الدور'],
                 ['label' => 'وارد الإشعارات', 'permissions' => ['manage.notifications'], 'note' => 'للموظف RBAC: يظهر إن وُجدت الصلاحية'],
                 ['label' => 'رسائل التواصل', 'permissions' => ['manage.contact-messages']],
                 ['label' => 'الحصة المجانية', 'permissions' => ['manage.free-trial-bookings']],
@@ -49,9 +49,18 @@ return [
             ],
         ],
         [
-            'title' => 'قسم المبيعات',
+            'title' => 'CRM (العملاء والمتابعة)',
+            'note' => 'منفصل عن الطلبات والكوبونات — يعتمد على manage.leads فقط',
             'items' => [
-                ['label' => 'العملاء المحتملون (Leads)', 'permissions' => ['manage.leads']],
+                ['label' => 'لوحة CRM', 'permissions' => ['manage.leads']],
+                ['label' => 'Pipeline / عملاء CRM', 'permissions' => ['manage.leads']],
+                ['label' => 'عمولات وسجل وفرق CRM', 'permissions' => ['manage.leads']],
+                ['label' => 'Leads القديمة (مسار sales)', 'permissions' => ['manage.leads']],
+            ],
+        ],
+        [
+            'title' => 'قسم المبيعات والطلبات',
+            'items' => [
                 ['label' => 'لوحة تحليلات المبيعات', 'permissions' => ['view.sales-analytics']],
                 ['label' => 'الطلبات', 'permissions' => ['manage.orders']],
                 ['label' => 'الكوبونات والخصومات', 'permissions' => ['manage.coupons']],

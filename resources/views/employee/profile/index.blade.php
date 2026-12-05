@@ -88,6 +88,25 @@
         </div>
     </div>
 
+    @if(!empty($academicSupervision))
+        <div class="rounded-2xl border-2 border-teal-200 bg-gradient-to-br from-teal-50 to-white p-6 shadow-lg">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-teal-700">الإشراف الأكاديمي</p>
+                    <h3 class="mt-1 text-xl font-black text-gray-900">{{ $academicSupervision['job_title'] ?: 'مشرف أكاديمي' }}</h3>
+                    <p class="mt-1 text-sm text-gray-600">الطلاب تحت إشرافك: <strong class="text-gray-900">{{ (int) $academicSupervision['supervised_students'] }}</strong></p>
+                </div>
+                @if(!empty($academicSupervision['desk_url']))
+                    <a href="{{ $academicSupervision['desk_url'] }}"
+                       class="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white hover:bg-teal-700">
+                        <i class="fas fa-user-graduate"></i>
+                        فتح مكتب الإشراف الأكاديمي
+                    </a>
+                @endif
+            </div>
+        </div>
+    @endif
+
     <!-- إحصائيات -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div class="bg-white rounded-xl p-6 border-2 border-blue-200/50 shadow-lg">

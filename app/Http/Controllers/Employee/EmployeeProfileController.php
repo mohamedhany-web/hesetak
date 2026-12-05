@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Services\UserProfileImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 class EmployeeProfileController extends Controller
 {
@@ -23,7 +26,25 @@ class EmployeeProfileController extends Controller
 
         $profileImageUrl = $user->profile_image_url;
 
-        return view('employee.profile.index', compact('user', 'profileImageUrl'));
+        $academicSupervision = null;
+        if ($user->employeeCan('academic_supervision_desk') || $user->hasPermission('academic_supervision.manage')) {
+            $supervisedCount = 0;
+            if (Schema::hasTable('academic_supervisor_students')) {
+                $supervisedCount = (int) $user->supervisedStudentsAsAcademic()->count();
+            }
+
+            $deskUrl = Route::has('employee.academic-supervision.index')
+                ? route('employee.academic-supervision.index')
+                : (Route::has('employee.desk.academic-supervision') ? route('employee.desk.academic-supervision') : null);
+
+            $academicSupervision = [
+                'supervised_students' => $supervisedCount,
+                'desk_url' => $deskUrl,
+                'job_title' => $user->employeeJob?->name,
+            ];
+        }
+
+        return view('employee.profile.index', compact('user', 'profileImageUrl', 'academicSupervision'));
     }
 
     /**

@@ -56,7 +56,7 @@
     <nav class="sidebar-nav flex-1 px-3 py-4 overflow-y-auto min-h-0">
         <ul class="space-y-0.5">
             {{-- 0) تحليلات الأكاديمية — أقوى قسم قرار --}}
-            @if($isFull || $u->hasPermission('view.statistics') || $u->hasPermission('view.reports'))
+            @if($isFull || ($u->hasPermission('view.dashboard') && ($u->hasPermission('view.statistics') || $u->hasPermission('view.reports'))))
             <li class="sidebar-section-label">ذكاء الأكاديمية</li>
             @php $insightsActive = request()->routeIs('admin.academy-insights.*'); @endphp
             <li>
@@ -171,7 +171,7 @@
             @endif
 
             {{-- التوظيف: طلبات المعلمين + التفعيل --}}
-            @if($isFull || $u->hasPermission('manage.tutor-hiring'))
+            @if($isFull || $u->hasPermission('manage.tutor-hiring') || $u->hasPermission('manage.users'))
             @php
                 try {
                     $sidebarTutorAppsPending = \App\Models\TutorApplication::pending()->count();
@@ -196,7 +196,7 @@
                     <i class="fas fa-chevron-down chevron" :class="open ? 'rotate-180' : ''"></i>
                 </button>
                 <ul x-show="open" x-cloak class="mt-1 mr-3 space-y-0.5 border-r border-white/10 pr-3">
-                    @if($isFull || $u->hasPermission('manage.tutor-hiring'))
+                    @if($isFull || $u->hasPermission('manage.tutor-hiring') || $u->hasPermission('manage.users'))
                     <li>
                         <a href="{{ route('admin.hiring-form.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.hiring-form.*') ? 'active' : '' }}">
                             <i class="fas fa-wpforms"></i><span>منشئ نموذج التقديم</span>
@@ -448,16 +448,15 @@
 
             @endif
 
-            @if($isFull || $u->hasPermission('manage.orders') || $u->hasPermission('manage.leads') || $u->hasPermission('view.sales-analytics'))
-            <li class="sidebar-section-label">المبيعات</li>
-            @php $salesSectionOpen = request()->routeIs('admin.orders.*') || request()->routeIs('admin.sales.index') || request()->routeIs('admin.sales.leads.*') || request()->routeIs('admin.crm.*'); @endphp
-            <li x-data="{ open: {{ $salesSectionOpen ? 'true' : 'false' }} }">
+            @if($isFull || $u->hasPermission('manage.leads'))
+            <li class="sidebar-section-label">CRM</li>
+            @php $crmSectionOpen = request()->routeIs('admin.crm.*') || request()->routeIs('admin.sales.leads.*'); @endphp
+            <li x-data="{ open: {{ $crmSectionOpen ? 'true' : 'false' }} }">
                 <button type="button" @click="open = !open" class="sidebar-group-btn">
-                    <span class="flex items-center gap-3"><i class="fas fa-shopping-cart"></i><span>المبيعات و CRM</span></span>
+                    <span class="flex items-center gap-3"><i class="fas fa-funnel-dollar"></i><span>العملاء ومتابعة CRM</span></span>
                     <i class="fas fa-chevron-down chevron" :class="open ? 'rotate-180' : ''"></i>
                 </button>
                 <ul x-show="open" x-cloak class="mt-1 mr-3 space-y-0.5 border-r border-white/10 pr-3">
-                    @if($isFull || $u->hasPermission('manage.leads'))
                     <li>
                         <a href="{{ route('admin.crm.dashboard') }}" class="sidebar-sub-link {{ request()->routeIs('admin.crm.dashboard') ? 'active' : '' }}">
                             <i class="fas fa-funnel-dollar"></i><span>لوحة CRM</span>
@@ -493,7 +492,19 @@
                             <i class="fas fa-list"></i><span>Leads القديمة</span>
                         </a>
                     </li>
-                    @endif
+                </ul>
+            </li>
+            @endif
+
+            @if($isFull || $u->hasPermission('manage.orders') || $u->hasPermission('view.sales-analytics'))
+            <li class="sidebar-section-label">المبيعات</li>
+            @php $salesSectionOpen = request()->routeIs('admin.orders.*') || request()->routeIs('admin.sales.index') || request()->routeIs('admin.coupons.*') || request()->routeIs('admin.referrals.*'); @endphp
+            <li x-data="{ open: {{ $salesSectionOpen ? 'true' : 'false' }} }">
+                <button type="button" @click="open = !open" class="sidebar-group-btn">
+                    <span class="flex items-center gap-3"><i class="fas fa-shopping-cart"></i><span>المبيعات والطلبات</span></span>
+                    <i class="fas fa-chevron-down chevron" :class="open ? 'rotate-180' : ''"></i>
+                </button>
+                <ul x-show="open" x-cloak class="mt-1 mr-3 space-y-0.5 border-r border-white/10 pr-3">
                     @if($isFull || $u->hasPermission('view.sales-analytics'))
                     <li>
                         <a href="{{ route('admin.sales.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.sales.index') ? 'active' : '' }}">

@@ -78,12 +78,9 @@ class TutorApplyFlowTest extends TestCase
         $application = TutorApplication::query()->where('user_id', $user->id)->firstOrFail();
 
         $emailCode = '112233';
-        $phoneCode = '445566';
         $application->update([
             'email_otp_hash' => Hash::make($emailCode),
             'email_otp_expires_at' => now()->addMinutes(30),
-            'phone_otp_hash' => Hash::make($phoneCode),
-            'phone_otp_expires_at' => now()->addMinutes(30),
         ]);
 
         $this->actingAs($user)
@@ -93,13 +90,11 @@ class TutorApplyFlowTest extends TestCase
         $this->actingAs($user)
             ->post(route('public.tutor.apply.verify.store'), [
                 'email_otp' => $emailCode,
-                'phone_otp' => $phoneCode,
             ])
             ->assertRedirect(route('public.tutor.apply.profile'));
 
         $application->refresh();
         $this->assertNotNull($application->email_otp_verified_at);
-        $this->assertNotNull($application->phone_otp_verified_at);
     }
 
     public function test_profile_submit_and_admin_activate_publishes_profile(): void

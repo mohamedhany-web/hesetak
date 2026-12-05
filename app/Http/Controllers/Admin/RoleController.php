@@ -65,7 +65,7 @@ class RoleController extends Controller
         ]);
 
         $permIds = array_map('intval', $validated['permissions'] ?? []);
-        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($permIds, $role));
+        $role->permissions()->sync($this->permissionIdsAlwaysIncludeAdminAccess($permIds, $role));
 
         return redirect()
             ->route('admin.roles.index')
@@ -146,7 +146,7 @@ class RoleController extends Controller
         ]);
 
         $permIds = array_map('intval', $validated['permissions'] ?? []);
-        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($permIds, $role));
+        $role->permissions()->sync($this->permissionIdsAlwaysIncludeAdminAccess($permIds, $role));
 
         return redirect()
             ->route('admin.roles.index')
@@ -183,7 +183,7 @@ class RoleController extends Controller
         ]);
 
         $ids = array_map('intval', $validated['permissions'] ?? []);
-        $role->permissions()->sync($this->permissionIdsAlwaysIncludeDashboard($ids, $role));
+        $role->permissions()->sync($this->permissionIdsAlwaysIncludeAdminAccess($ids, $role));
 
         return redirect()
             ->route('admin.roles.show', $role)
@@ -191,12 +191,12 @@ class RoleController extends Controller
     }
 
     /**
-     * admin.access تلقائياً لدور إدارة جديد (غير بوابة معلم/طالب) أو إن كان محدداً مسبقاً — دون فرض view.dashboard.
+     * admin.access تلقائياً لأي دور إدارة (غير بوابة معلم/طالب) عند اختيار صلاحيات — دون فرض view.dashboard.
      *
      * @param  array<int, int|string>  $ids
      * @return array<int, int>
      */
-    private function permissionIdsAlwaysIncludeDashboard(array $ids, ?Role $role = null): array
+    private function permissionIdsAlwaysIncludeAdminAccess(array $ids, ?Role $role = null): array
     {
         $ids = array_map('intval', array_filter($ids, static fn ($v) => $v !== null && $v !== ''));
 
@@ -205,13 +205,7 @@ class RoleController extends Controller
         if (! $isPortalRole && $ids !== []) {
             $adminAccessId = Permission::where('name', 'admin.access')->value('id');
             if ($adminAccessId) {
-                $adminAccessId = (int) $adminAccessId;
-                $adminSelected = in_array($adminAccessId, $ids, true);
-                $autoForNewAdminRole = $role && $role->wasRecentlyCreated;
-
-                if ($adminSelected || $autoForNewAdminRole) {
-                    $ids[] = $adminAccessId;
-                }
+                $ids[] = (int) $adminAccessId;
             }
         }
 

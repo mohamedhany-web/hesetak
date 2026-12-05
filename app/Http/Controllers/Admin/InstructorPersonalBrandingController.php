@@ -66,7 +66,11 @@ class InstructorPersonalBrandingController extends Controller
 
     public function show(InstructorProfile $personal_branding)
     {
-        $personal_branding->load(['user.teachingLearningPaths', 'reviewedByUser']);
+        $userRelations = ['user', 'reviewedByUser'];
+        if (Schema::hasTable('academic_year_instructors')) {
+            $userRelations = ['user.teachingLearningPaths', 'reviewedByUser'];
+        }
+        $personal_branding->load($userRelations);
         $matchCompleteness = InstructorMatchCompleteness::evaluate($personal_branding);
         $publication = InstructorProfilePublication::evaluate($personal_branding);
         $looksLikeDemo = $publication['is_demo'];

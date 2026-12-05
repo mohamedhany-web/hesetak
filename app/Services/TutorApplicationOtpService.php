@@ -27,8 +27,7 @@ class TutorApplicationOtpService
 
     public function isFullyVerified(TutorApplication $application): bool
     {
-        return $application->email_otp_verified_at !== null
-            && $application->phone_otp_verified_at !== null;
+        return $application->email_otp_verified_at !== null;
     }
 
     public function sendEmailOtp(TutorApplication $application): ?string
@@ -140,12 +139,10 @@ class TutorApplicationOtpService
             ];
         }
 
-        $phone = $this->sendPhoneOtp($application->fresh());
-
         return [
             'email_debug_code' => $emailDebug,
             'email_errors' => $emailErrors,
-            'phone' => $phone,
+            'phone' => ['success' => false, 'debug_code' => null, 'warning' => null],
         ];
     }
 

@@ -1420,10 +1420,6 @@ class User extends Authenticatable
             }
         }
 
-        if ($permissionName === 'view.dashboard' && $this->userHasAdminAccessCapability()) {
-            return true;
-        }
-
         $names = self::permissionNamesToCheck($permissionName);
 
         // التحقق من الصلاحيات المباشرة

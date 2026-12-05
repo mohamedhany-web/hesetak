@@ -35,7 +35,12 @@ class EmployeeController extends Controller
 
         if ($user->roles()->exists() && $user->userHasAdminAccessCapability()
             && $user->hasPermission('admin.access')) {
-            return redirect()->route('admin.dashboard');
+            $adminRoute = \App\Support\RbacAdminRouteAccess::firstPostLoginAdminRouteName($user);
+            if ($adminRoute !== null && \App\Support\RbacAdminRouteAccess::userMayAccessAdminRoute($user, $adminRoute)) {
+                return redirect()->route($adminRoute);
+            }
+
+            return redirect()->route('admin.profile');
         }
 
         if (! $user->employeeCan('dashboard')) {

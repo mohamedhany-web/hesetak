@@ -387,11 +387,15 @@
       @close-sidebar.window="sidebarOpen = false">
 
 @php
-    $adminNavSettingsUrl = auth()->user()->hasPermission('manage.system-settings')
+    $adminNavSettingsUrl = (auth()->user()?->hasPermission('manage.system-settings') ?? false)
         ? route('admin.system-settings.edit')
         : route('admin.profile');
-    $adminUnreadCount = \App\Models\Notification::where('user_id', auth()->id())->unread()->valid()->count();
-    $adminUnreadNotifications = \App\Models\Notification::where('user_id', auth()->id())->unread()->valid()->orderByDesc('created_at')->limit(5)->get();
+    $adminUnreadCount = auth()->id()
+        ? \App\Models\Notification::where('user_id', auth()->id())->unread()->valid()->count()
+        : 0;
+    $adminUnreadNotifications = auth()->id()
+        ? \App\Models\Notification::where('user_id', auth()->id())->unread()->valid()->orderByDesc('created_at')->limit(5)->get()
+        : collect();
     $adminNavItems = $adminUnreadNotifications->map(fn ($n) => [
         'id' => $n->id,
         'title' => $n->title,

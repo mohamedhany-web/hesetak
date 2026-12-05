@@ -144,24 +144,20 @@ class TutorApplyController extends Controller
         }
 
         $application = TutorApplication::query()->where('user_id', $user->id)->orderByDesc('id')->first();
-        $phoneWarning = null;
         if ($application) {
             $send = $this->otpService->sendBoth($application);
-            $phoneWarning = $send['phone']['warning'] ?? null;
             if (! empty($send['email_errors'])) {
                 return redirect()
                     ->route('public.tutor.apply.verify')
-                    ->withErrors($send['email_errors'])
-                    ->with('phone_otp_warning', $phoneWarning);
+                    ->withErrors($send['email_errors']);
             }
         }
 
         return redirect()
             ->route('public.tutor.apply.verify')
             ->with('success', app()->getLocale() === 'ar'
-                ? 'تم إنشاء حسابك. أدخل رمزَي التحقق من البريد والجوال لمتابعة تقديمك.'
-                : 'Account created. Enter the email and phone verification codes to continue.')
-            ->with('phone_otp_warning', $phoneWarning);
+                ? 'تم إنشاء حسابك. أدخل رمز التحقق من البريد لمتابعة تقديمك.'
+                : 'Account created. Enter the email verification code to continue.');
     }
 
     public function verify(Request $request): View|RedirectResponse
@@ -180,32 +176,16 @@ class TutorApplyController extends Controller
                 && ($application->email_otp_hash === null
                     || $application->email_otp_expires_at === null
                     || now()->gt($application->email_otp_expires_at));
-            $needsPhone = $application->phone_otp_verified_at === null
-                && ($application->phone_otp_hash === null
-                    || $application->phone_otp_expires_at === null
-                    || now()->gt($application->phone_otp_expires_at));
 
-            if ($needsEmail || $needsPhone) {
+            if ($needsEmail) {
                 $request->session()->put($bootKey, true);
-                if ($needsEmail) {
-                    try {
-                        $this->otpService->sendEmailOtp($application);
-                    } catch (\Throwable $e) {
-                        Log::warning('tutor_apply_verify_boot_email_otp_failed', [
-                            'application_id' => $application->id,
-                            'error' => $e->getMessage(),
-                        ]);
-                    }
-                }
-                if ($needsPhone) {
-                    try {
-                        $this->otpService->sendPhoneOtp($application->fresh());
-                    } catch (\Throwable $e) {
-                        Log::warning('tutor_apply_verify_boot_phone_otp_failed', [
-                            'application_id' => $application->id,
-                            'error' => $e->getMessage(),
-                        ]);
-                    }
+                try {
+                    $this->otpService->sendEmailOtp($application);
+                } catch (\Throwable $e) {
+                    Log::warning('tutor_apply_verify_boot_email_otp_failed', [
+                        'application_id' => $application->id,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
                 $application = $application->fresh();
             }
@@ -214,7 +194,6 @@ class TutorApplyController extends Controller
         return view('tutor.apply-verify', [
             'application' => $application,
             'emailVerified' => $application->email_otp_verified_at !== null,
-            'phoneVerified' => $application->phone_otp_verified_at !== null,
         ]);
     }
 
@@ -229,34 +208,20 @@ class TutorApplyController extends Controller
         }
 
         $data = $request->validate([
-            'email_otp' => ['nullable', 'string', 'max:10'],
-            'phone_otp' => ['nullable', 'string', 'max:10'],
+            'email_otp' => ['required', 'string', 'max:10'],
+        ], [
+            'email_otp.required' => 'رمز البريد مطلوب.',
         ]);
 
-        try {
-            if (filled($data['email_otp'] ?? null) && $application->email_otp_verified_at === null) {
-                $this->otpService->verifyEmail($application, (string) $data['email_otp']);
-                $application = $application->fresh();
-            }
-            if (filled($data['phone_otp'] ?? null) && $application->phone_otp_verified_at === null) {
-                $this->otpService->verifyPhone($application, (string) $data['phone_otp']);
-                $application = $application->fresh();
-            }
-        } catch (ValidationException $e) {
-            throw $e;
+        if ($application->email_otp_verified_at === null) {
+            $this->otpService->verifyEmail($application, (string) $data['email_otp']);
         }
 
-        if ($this->otpService->isFullyVerified($application)) {
-            return redirect()
-                ->route('public.tutor.apply.profile')
-                ->with('success', app()->getLocale() === 'ar'
-                    ? 'تم التحقق بنجاح. أكمل بياناتك الشخصية والمستندات الآن.'
-                    : 'Verification complete. Complete your profile and documents now.');
-        }
-
-        return back()->with('success', app()->getLocale() === 'ar'
-            ? 'تم التحقق من الرمز. أكمل الرمز الآخر إن لم تكن قد أدخلته.'
-            : 'Code accepted. Enter the other code if you have not yet.');
+        return redirect()
+            ->route('public.tutor.apply.profile')
+            ->with('success', app()->getLocale() === 'ar'
+                ? 'تم التحقق بنجاح. أكمل بياناتك الشخصية والمستندات الآن.'
+                : 'Verification complete. Complete your profile and documents now.');
     }
 
     public function resendEmailOtp(Request $request): RedirectResponse
@@ -309,8 +274,8 @@ class TutorApplyController extends Controller
             return redirect()
                 ->route('public.tutor.apply.verify')
                 ->with('error', app()->getLocale() === 'ar'
-                    ? 'يجب التحقق من البريد والجوال قبل إكمال الملف.'
-                    : 'Verify your email and phone before completing your profile.');
+                    ? 'يجب التحقق من البريد قبل إكمال الملف.'
+                    : 'Verify your email before completing your profile.');
         }
 
         return null;

@@ -37,7 +37,7 @@
       @if(! $isMixed && !empty($lockSubject) && $subjectId)
         @php $lockedSubject = $subjects->firstWhere('id', $subjectId); @endphp
         <p class="mc-lead">{{ $isRtl ? 'المادة المختارة:' : 'Selected subject:' }} <strong>{{ $lockedSubject->name ?? ($displayName ?? '') }}</strong></p>
-      @elseif($subjects->isNotEmpty())
+      @elseif(! $isMixed && $subjects->isNotEmpty())
         <div class="pbt-subjects" aria-label="{{ $isRtl ? 'مواد الباقة' : 'Package subjects' }}">
           <p class="pbt-subjects__label">{{ $isRtl ? 'مواد الباقة' : 'Package subjects' }} <span>({{ $subjects->count() }})</span></p>
           <ol class="pbt-subjects__list">
@@ -64,8 +64,8 @@
   </div>
 </section>
 
-<section class="mc-section">
-  <div class="mc-container pbt-layout{{ $mixedAwaitingSubjects ? ' pbt-layout--subjects-only' : '' }}" style="display:grid;gap:1.25rem;grid-template-columns:{{ $mixedAwaitingSubjects ? 'minmax(260px,360px)' : 'minmax(220px,280px) 1fr' }}">
+<section class="mc-section pbt-page-section">
+  <div class="mc-container pbt-layout{{ $mixedAwaitingSubjects ? ' pbt-layout--subjects-only' : '' }}" id="pbt-layout" style="display:grid;gap:1.25rem;grid-template-columns:{{ $mixedAwaitingSubjects ? 'minmax(260px,360px)' : 'minmax(220px,280px) 1fr' }}">
     <div style="display:grid;gap:.75rem;align-self:start">
     <aside class="mc-card" style="padding:1rem">
       <h2 class="mc-title" style="font-size:1rem">{{ $isRtl ? 'المنهج / المرحلة / المادة' : 'Curriculum / stage / subject' }}</h2>
@@ -103,9 +103,9 @@
             }
           @endphp
           <div class="mc-field">
-            <details class="mc-pric-subject-drop" open>
+            <details class="mc-pric-subject-drop pbt-subject-drop" open id="pbt-subject-drop">
               <summary class="mc-pric-subject-drop__summary">
-                <span class="mc-pric-subject-drop__label">{{ $mixedSubjectSummary }}</span>
+                <span class="mc-pric-subject-drop__label" data-pbt-subject-label>{{ $mixedSubjectSummary }}</span>
                 <small data-pbt-count style="font-weight:700">{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
                 <i class="fas fa-chevron-down" aria-hidden="true"></i>
               </summary>
@@ -122,6 +122,7 @@
                       style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0"
                       @checked($subjectOn)
                       data-subject-cap="{{ (int) $subjectCap }}"
+                      data-subject-name="{{ $subject->name }}"
                       onchange="window.__hesetakCapSubjects && window.__hesetakCapSubjects(this)"
                     >
                     <span>{{ $subject->name }}</span>
@@ -129,7 +130,7 @@
                 @endforeach
               </div>
             </details>
-            <button type="submit" class="mc-btn mc-btn--sm mc-btn--secondary" style="margin-top:.5rem">{{ $isRtl ? 'تحديث المعلمين' : 'Refresh teachers' }}</button>
+            <button type="button" class="mc-btn mc-btn--sm mc-btn--secondary" style="margin-top:.5rem" id="pbt-refresh-teachers">{{ $isRtl ? 'تحديث المعلمين' : 'Refresh teachers' }}</button>
           </div>
           <input type="hidden" name="sessions" value="{{ (int) $sessions }}">
         @else
@@ -293,6 +294,10 @@
   .pbt-section__count { font-size: .8rem; font-weight: 700; padding: .2rem .65rem; border-radius: 999px; background: rgba(201,162,39,.16); }
   .pbt-layout--subjects-only { justify-content: start; max-width: 26rem; }
   .pbt-subjects-hint { color: var(--mc-muted, #5b6b7d); }
+  .pbt-page-section { overflow-x: clip; overflow-y: visible; }
+  .pbt-layout { min-width: 0; align-items: start; }
+  .pbt-subject-drop .mc-pric-subject-drop__panel { max-height: min(16rem, 50vh); }
+  .mc-body--dir .pbt-page-section .mc-container { max-width: 100%; }
   @media (max-width: 860px) {
     .mc-section > .mc-container[style*="grid-template-columns"],
     .mc-section > .mc-container.pbt-layout { grid-template-columns: 1fr !important; max-width: none; }
@@ -374,29 +379,77 @@
 <script>
 window.__hesetakCapSubjects = function (el) {
   var cap = parseInt(el.getAttribute('data-subject-cap') || '0', 10);
-  if (!cap || cap < 1) return;
+  if (!cap || cap < 1) cap = 0;
   var form = el.form;
   if (!form) return;
-  var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name=\"subjects[]\"]'));
+  var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="subjects[]"]'));
   var checked = boxes.filter(function (b) { return b.checked; });
   var counter = form.querySelector('[data-pbt-count]');
+  var summaryLabel = form.querySelector('[data-pbt-subject-label]');
+  var drop = document.getElementById('pbt-subject-drop');
   function syncOpt(box) {
     var label = box.closest('.mc-pric-subject-drop__opt');
     if (!label) return;
     label.classList.toggle('is-on', box.checked);
     var mark = label.querySelector('.mc-pric-subject-drop__check');
-    if (mark) mark.innerHTML = box.checked ? '<i class=\"fas fa-check\"></i>' : '';
+    if (mark) mark.innerHTML = box.checked ? '<i class="fas fa-check"></i>' : '';
   }
   boxes.forEach(syncOpt);
-  if (counter) counter.textContent = Math.min(checked.length, cap) + (cap ? ' / ' + cap : '');
-  if (checked.length > cap) {
+  if (counter) counter.textContent = Math.min(checked.length, cap || checked.length) + (cap ? ' / ' + cap : '');
+  if (checked.length > cap && cap > 0) {
     el.checked = false;
     syncOpt(el);
+    checked = boxes.filter(function (b) { return b.checked; });
     if (counter) counter.textContent = cap + ' / ' + cap;
     var modal = document.getElementById('pbt-upsell');
     if (modal) modal.hidden = false;
   }
+  if (summaryLabel) {
+  var names = checked.map(function (b) { return b.getAttribute('data-subject-name') || ''; }).filter(Boolean);
+  if (names.length === 0) summaryLabel.textContent = {{ $isRtl ? "'اختر المواد'" : "'Choose subjects'" }};
+    else if (names.length <= 2) summaryLabel.textContent = names.join({{ $isRtl ? "'، '" : "', '" }});
+    else summaryLabel.textContent = names.slice(0, 2).join({{ $isRtl ? "'، '" : "', '" }}) + ' +' + (names.length - 2);
+  }
+  if (drop && typeof drop.open === 'boolean') drop.open = true;
 };
+window.__pbtRefreshMixed = function (form, delay) {
+  if (!form) return;
+  var params = new URLSearchParams(new FormData(form));
+  params.delete('subject');
+  clearTimeout(window.__pbtMixedTimer);
+  window.__pbtMixedTimer = setTimeout(function () {
+    var url = location.pathname + '?' + params.toString();
+    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { if (!r.ok) throw new Error('bad'); return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var layout = document.getElementById('pbt-layout');
+        var freshLayout = doc.getElementById('pbt-layout');
+        if (layout && freshLayout) {
+          layout.outerHTML = freshLayout.outerHTML;
+        }
+        ['pbt-summary', 'pbt-schedule'].forEach(function (id) {
+          var fresh = doc.getElementById(id), current = document.getElementById(id);
+          if (fresh && current) current.innerHTML = fresh.innerHTML;
+        });
+        history.replaceState(null, '', url);
+        var drop = document.getElementById('pbt-subject-drop');
+        if (drop) drop.open = true;
+        window.__pbtBindMixedRefresh && window.__pbtBindMixedRefresh();
+      })
+      .catch(function () { form.submit(); });
+  }, delay || 0);
+};
+window.__pbtBindMixedRefresh = function () {
+  var btn = document.getElementById('pbt-refresh-teachers');
+  var form = document.getElementById('pkg-booking-filters');
+  if (!btn || !form || btn.dataset.pbtBound === '1') return;
+  btn.dataset.pbtBound = '1';
+  btn.addEventListener('click', function () {
+    window.__pbtRefreshMixed && window.__pbtRefreshMixed(form, 0);
+  });
+};
+window.__pbtBindMixedRefresh();
 (function () {
   var modal = document.getElementById('pbt-upsell');
   if (!modal) return;
