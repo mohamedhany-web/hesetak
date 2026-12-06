@@ -265,6 +265,7 @@
                     || request()->routeIs('admin.site-testimonials.*')
                     || request()->routeIs('admin.system-settings.*')
                     || request()->routeIs('admin.about.*')
+                    || request()->routeIs('admin.homepage-cms.*')
                     || request()->routeIs('admin.faq.*');
             @endphp
             @if($showSiteGroup)
@@ -285,6 +286,7 @@
                     <li><a href="{{ route('admin.site-testimonials.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.site-testimonials.*') ? 'active' : '' }}"><i class="fas fa-quote-right"></i><span>آراء الرئيسية</span></a></li>
                     @endif
                     @if($isFull || $u->hasPermission('manage.about-page'))
+                    <li><a href="{{ route('admin.homepage-cms.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.homepage-cms.*') ? 'active' : '' }}"><i class="fas fa-home"></i><span>الصفحة الرئيسية</span></a></li>
                     <li><a href="{{ route('admin.about.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.about.*') ? 'active' : '' }}"><i class="fas fa-info-circle"></i><span>من نحن</span></a></li>
                     @endif
                     @if(($isFull || $u->hasPermission('manage.faq')) && Route::has('admin.faq.index'))

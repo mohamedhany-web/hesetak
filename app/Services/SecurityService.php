@@ -119,12 +119,20 @@ class SecurityService
             $errors[] = 'حجم الملف يتجاوز الحد المسموح (' . ($maxSize / 1024 / 1024) . ' MB)';
         }
 
-        // التحقق من نوع الملف
-        if (!empty($allowedMimes)) {
-            $mimeType = $file->getMimeType();
-            $extension = strtolower($file->getClientOriginalExtension());
-            
-            if (!in_array($mimeType, $allowedMimes) && !in_array($extension, $allowedMimes)) {
+        // التحقق من نوع الملف (MIME أو الامتداد — يكفي أحدهما ليُقبل الملف)
+        if (! empty($allowedMimes)) {
+            $mimeType = strtolower((string) $file->getMimeType());
+            $extension = strtolower((string) $file->getClientOriginalExtension());
+            $mimeOk = $mimeType !== '' && in_array($mimeType, $allowedMimes, true);
+            $extOk = $extension !== '' && in_array($extension, $allowedMimes, true);
+            // بعض المتصفحات ترسل octet-stream لملفات PDF/Office الصالحة
+            if (! $mimeOk && ! $extOk
+                && in_array($mimeType, ['application/octet-stream', 'binary/octet-stream'], true)
+                && $extension !== ''
+                && in_array($extension, $allowedMimes, true)) {
+                $extOk = true;
+            }
+            if (! $mimeOk && ! $extOk) {
                 $errors[] = 'نوع الملف غير مسموح';
             }
         }

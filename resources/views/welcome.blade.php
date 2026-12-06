@@ -5,6 +5,8 @@
     $mcVer = is_file($mcCss) ? (string) filemtime($mcCss) : (string) time();
     $shopCss = public_path('css/landing/meras-shop.css');
     $shopVer = is_file($shopCss) ? (string) filemtime($shopCss) : (string) time();
+    $homeCms = \App\Services\HomepageCmsSettings::heroForLocale($locale);
+    $homeFontScale = $homeCms['font_scale'] ?? 1.0;
 @endphp
 <!DOCTYPE html>
 {{-- الكابتشر لفيجما يستخدم نفس dir=rtl الحقيقي في الموقع حتى يطابق التخطيط --}}
@@ -37,7 +39,7 @@
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
     @include('partials.figma-capture-head')
 </head>
-<body class="mc-body mc-body--shop">
+<body class="mc-body mc-body--shop" style="--mc-home-font-scale: {{ $homeFontScale }};">
 @include('partials.welcome-mycourses')
 @include('partials.unregister-service-worker')
 </body>

@@ -257,22 +257,17 @@
                         <span>{{ __('student_timeline.asg_attachments_label') }}</span>
                         @if(!empty($directUploadToCloud))
                             <div class="st-asg-upload">
-                                <input type="file" id="mx-assignment-direct-picker" multiple accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp">
+                                <input type="file" id="mx-assignment-direct-picker" multiple accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp,application/pdf">
                                 <p id="mx-assignment-upload-status" class="st-asg-upload__status is-hidden" hidden></p>
                                 <ul id="mx-assignment-remote-list" class="st-asg-remote-list"></ul>
                             </div>
                         @endif
-                        <div id="mx-assignment-classic-files-wrap" class="{{ !empty($directUploadToCloud) ? 'is-hidden' : '' }}">
+                        <div id="mx-assignment-classic-files-wrap">
                             @if(!empty($directUploadToCloud))
                                 <p class="st-asg-muted">{{ __('student_timeline.asg_classic_fallback') }}</p>
                             @endif
-                            <input type="file" name="attachments[]" multiple accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp">
+                            <input type="file" name="attachments[]" multiple accept=".pdf,.doc,.docx,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp,application/pdf">
                         </div>
-                        @if(!empty($directUploadToCloud))
-                            <button type="button" id="mx-assignment-toggle-classic" class="st-asg-linkbtn">
-                                {{ __('student_timeline.asg_toggle_classic') }}
-                            </button>
-                        @endif
                         <em>
                             {{ __('student_timeline.asg_attachments_hint') }}
                             @if($submission && $submission->status === 'returned')

@@ -68,23 +68,58 @@
     return option && option.value ? option.textContent.trim() : '';
   }
 
+  function subjectMatchesTrack(item, trackKey) {
+    if (!trackKey) return true;
+    var keys = item.curriculum_types || [];
+    if (!keys.length) return true;
+    return keys.indexOf(trackKey) !== -1;
+  }
+
+  function fillStages() {
+    var trackKey = (track.value || '').toLowerCase();
+    var current = stage.value;
+    stage.innerHTML = '';
+    var empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = pickLabel;
+    stage.appendChild(empty);
+    years.forEach(function (item) {
+      var yearTrack = (item.curriculum_type || '').toLowerCase();
+      if (trackKey && yearTrack && yearTrack !== trackKey) return;
+      var option = document.createElement('option');
+      option.value = String(item.id);
+      option.textContent = item.name;
+      option.dataset.slug = item.slug || '';
+      stage.appendChild(option);
+    });
+    if (current && Array.prototype.some.call(stage.options, function (opt) { return opt.value === String(current); })) {
+      stage.value = current;
+    } else {
+      stage.value = '';
+    }
+  }
+
   function fillSubjects() {
     var year = years.find(function (item) { return String(item.id) === String(stage.value); });
+    var trackKey = (track.value || '').toLowerCase();
     var current = subject.value;
     subject.innerHTML = '';
     var empty = document.createElement('option');
     empty.value = '';
     empty.textContent = year ? pickLabel : pickStageFirst;
     subject.appendChild(empty);
-    (year ? year.subjects : []).forEach(function (item) {
+    var matched = (year ? year.subjects : []).filter(function (item) {
+      return subjectMatchesTrack(item, trackKey);
+    });
+    matched.forEach(function (item) {
       var option = document.createElement('option');
       option.value = String(item.id);
       option.textContent = item.name;
       option.dataset.slug = item.slug;
       subject.appendChild(option);
     });
-    subject.disabled = !year || !year.subjects.length;
-    if (current && year && year.subjects.some(function (item) { return String(item.id) === current; })) {
+    subject.disabled = !year || !matched.length;
+    if (current && matched.some(function (item) { return String(item.id) === current; })) {
       subject.value = current;
     }
   }
@@ -101,6 +136,7 @@
   }
 
   function sync() {
+    fillStages();
     fillSubjects();
     var ready = track.value && stage.value && subject.value;
     if (!ready) {
@@ -153,7 +189,10 @@
     });
   }
 
-  track.addEventListener('change', sync);
+  track.addEventListener('change', function () {
+    subject.value = '';
+    sync();
+  });
   stage.addEventListener('change', function () {
     subject.value = '';
     sync();

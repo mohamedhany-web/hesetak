@@ -191,9 +191,9 @@ return [
             'route_patterns' => ['admin.attendance.*'],
         ],
         'manage.about-page' => [
-            'route' => 'admin.about.index',
-            'icon' => 'fas fa-info-circle',
-            'route_patterns' => ['admin.about.*'],
+            'route' => 'admin.homepage-cms.edit',
+            'icon' => 'fas fa-home',
+            'route_patterns' => ['admin.homepage-cms.*', 'admin.about.*'],
         ],
         'manage.faq' => [
             'route' => 'admin.faq.index',

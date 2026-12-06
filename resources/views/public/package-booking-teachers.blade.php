@@ -34,24 +34,9 @@
       @else
         <p class="mc-lead">{{ $isRtl ? 'اختر معلماً يدرّس المادة، ثم استكشف المواعيد.' : 'Pick a teacher for the subject, then explore slots.' }}</p>
       @endif
-      @if(! $isMixed && !empty($lockSubject) && $subjectId)
+      @if(! $isMixed && $subjectId)
         @php $lockedSubject = $subjects->firstWhere('id', $subjectId); @endphp
         <p class="mc-lead">{{ $isRtl ? 'المادة المختارة:' : 'Selected subject:' }} <strong>{{ $lockedSubject->name ?? ($displayName ?? '') }}</strong></p>
-      @elseif(! $isMixed && $subjects->isNotEmpty())
-        <div class="pbt-subjects" aria-label="{{ $isRtl ? 'مواد الباقة' : 'Package subjects' }}">
-          <p class="pbt-subjects__label">{{ $isRtl ? 'مواد الباقة' : 'Package subjects' }} <span>({{ $subjects->count() }})</span></p>
-          <ol class="pbt-subjects__list">
-            @foreach($subjects as $subject)
-              <li class="pbt-subjects__item">
-                @if($isMixed)
-                  <a href="#pbt-subject-{{ (int) $subject->id }}">{{ $subject->name }}</a>
-                @else
-                  <span>{{ $subject->name }}</span>
-                @endif
-              </li>
-            @endforeach
-          </ol>
-        </div>
       @endif
       @if($package->featureList())
         <ul class="mc-lead" style="margin:.5rem 0 0;padding-inline-start:1.1rem">

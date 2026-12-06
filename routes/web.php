@@ -1655,6 +1655,9 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
         Route::put('about', [\App\Http\Controllers\Admin\AboutPageController::class, 'update'])->name('about.update');
         Route::get('about/view', [\App\Http\Controllers\Admin\AboutPageController::class, 'viewPublic'])->name('about.view-public');
 
+        Route::get('homepage-cms', [\App\Http\Controllers\Admin\HomepageCmsController::class, 'edit'])->name('homepage-cms.edit');
+        Route::put('homepage-cms', [\App\Http\Controllers\Admin\HomepageCmsController::class, 'update'])->name('homepage-cms.update');
+
         Route::resource('contact-messages', \App\Http\Controllers\Admin\ContactMessageController::class)
             ->except(['create', 'store', 'edit', 'update']);
         Route::post('/contact-messages/{contactMessage}/mark-as-read', [\App\Http\Controllers\Admin\ContactMessageController::class, 'markAsRead'])->name('contact-messages.mark-as-read');

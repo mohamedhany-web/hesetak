@@ -570,28 +570,59 @@ class PackageBookingController extends Controller
      */
     private function subjectsForSelection(ServicePackage $package, ?int $yearId, string $curriculum, bool $userFiltered)
     {
-        // الباقة المتنوعة: دائماً مواد الباقة المرتبطة فقط — لا نرجع لكتالوج المرحلة الكامل (79+).
         if ($package->isMixedPackage()) {
             $allPackage = $this->packageSubjectsFor($package, null, '');
+            if (! $yearId && $curriculum === '') {
+                return $allPackage;
+            }
+
+            $filtered = $this->packageSubjectsFor($package, $yearId, $curriculum);
+            if ($filtered->isNotEmpty()) {
+                return $filtered;
+            }
+
+            // مواد الباقة غير مربوطة بالمرحلة/المنهج: اعرض كتالوج المرحلة المختارة،
+            // مع تفضيل التقاطع بالاسم مع مواد الباقة إن وُجدت.
+            $catalog = $this->catalogSubjectsFor($yearId, $curriculum);
             if ($allPackage->isEmpty()) {
-                return collect();
-            }
-            if ($yearId || $curriculum !== '') {
-                $filtered = $this->packageSubjectsFor($package, $yearId, $curriculum);
-                // إن صفّى الفلتر كل شيء نعرض مواد الباقة كاملة بدل كتالوج عام.
-                return $filtered->isNotEmpty() ? $filtered : $allPackage;
+                return $catalog;
             }
 
-            return $allPackage;
+            $packageIds = $allPackage->pluck('id')->all();
+            $byId = $catalog->whereIn('id', $packageIds)->values();
+            if ($byId->isNotEmpty()) {
+                return $byId;
+            }
+
+            $packageNames = $allPackage
+                ->map(fn ($s) => mb_strtolower(trim((string) $s->name)))
+                ->filter()
+                ->values();
+            $byName = $catalog->filter(function ($subject) use ($packageNames) {
+                return $packageNames->contains(mb_strtolower(trim((string) $subject->name)));
+            })->values();
+
+            return $byName->isNotEmpty() ? $byName : $catalog;
         }
 
-        if (! $userFiltered) {
-            $fromPackage = $this->packageSubjectsFor($package, $yearId, $curriculum);
-            if ($fromPackage->isNotEmpty()) {
-                return $fromPackage;
-            }
+        // باقة فردية: بعد اختيار المرحلة/المنهج اعرض مواد الكتالوج المطابقة فقط (لا قائمة «مواد الباقة» العريضة).
+        if ($userFiltered) {
+            return $this->catalogSubjectsFor($yearId, $curriculum);
         }
 
+        $fromPackage = $this->packageSubjectsFor($package, $yearId, $curriculum);
+        if ($fromPackage->isNotEmpty()) {
+            return $fromPackage;
+        }
+
+        return $this->catalogSubjectsFor($yearId, $curriculum);
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, AcademicSubject>
+     */
+    private function catalogSubjectsFor(?int $yearId, string $curriculum)
+    {
         if (! Schema::hasTable('academic_subjects')) {
             return collect();
         }

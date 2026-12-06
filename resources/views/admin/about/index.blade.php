@@ -41,7 +41,7 @@
                 <span class="inline-flex size-9 items-center justify-center rounded-xl bg-accent-soft text-accent"><i class="fas fa-image text-sm"></i></span>
                 <div>
                     <h3 class="text-base font-semibold text-ink">صورة بطل الصفحة الرئيسية</h3>
-                    <p class="mt-0.5 text-xs text-muted">تظهر في الهيرو أعلى / — إن تُركت فارغة يُستخدم الافتراضي.</p>
+                    <p class="mt-0.5 text-xs text-muted">تظهر في الهيرو أعلى / — إن تُركت فارغة يُستخدم الافتراضي. لنص الهيرو وإخفائه وأحجام الخطوط استخدم <a href="{{ route('admin.homepage-cms.edit') }}" class="font-semibold text-accent underline">CMS الصفحة الرئيسية</a>.</p>
                 </div>
             </div>
             @if(!empty($heroPreviewUrl))

@@ -41,8 +41,13 @@ class InstructorController extends Controller
             $curriculum = '';
         }
 
-        // دليل المعلمين يفتح بكل المعلمين. الفلاتر تُطبَّق فقط إذا اختارها الزائر في الرابط.
-        if ($request->boolean('all') || $request->query('all') === '1') {
+        // all=1 = فتح الدليل بدون فلاتر افتراضية. إن وُجد فلتر صريح في الرابط لا نمسحه.
+        $wantsAllDirectory = $request->boolean('all') || $request->query('all') === '1';
+        if ($wantsAllDirectory
+            && ! $request->filled('stage')
+            && ! $request->filled('curriculum')
+            && ! $request->filled('skill')
+            && ! $request->filled('q')) {
             $stage = '';
             $curriculum = '';
         }
@@ -137,38 +142,56 @@ class InstructorController extends Controller
                 $skill,
                 $stageYear ? (int) $stageYear->id : null
             );
+            // إن ضيّق فلتر المرحلة المعرّفات إلى صفر، أعد البحث بدون سنة حتى لا نخفي معلماً يدرّس المادة.
+            if ($matchedSubjectIds->isEmpty() && $stageYear) {
+                $matchedSubjectIds = AcademicSubjectMatcher::idsForSkill($skill, null);
+            }
 
             $query->where(function ($inner) use ($matchedSubjectIds, $skill) {
-                if ($matchedSubjectIds->isNotEmpty() && Schema::hasColumn('instructor_profiles', 'teaching_subject_ids')) {
-                    $inner->where(function ($structured) use ($matchedSubjectIds) {
-                        foreach ($matchedSubjectIds as $sid) {
-                            $structured->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (int) $sid)
-                                ->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (string) $sid);
-                        }
+                $skillLike = '%'.$skill.'%';
+                $inner->where('instructor_profiles.skills', 'like', $skillLike)
+                    ->orWhere('instructor_profiles.headline', 'like', $skillLike)
+                    ->orWhere('instructor_profiles.bio', 'like', $skillLike);
 
-                        $courseInstructorIds = AdvancedCourse::query()
-                            ->where('is_active', true)
-                            ->whereIn('academic_subject_id', $matchedSubjectIds)
-                            ->pluck('instructor_id')
-                            ->filter()
-                            ->unique()
-                            ->values();
-                        if ($courseInstructorIds->isNotEmpty()) {
-                            $structured->orWhereIn('instructor_profiles.user_id', $courseInstructorIds);
-                        }
-                    });
-                } else {
-                    // Strict: unknown subject slug / no structured column → empty result unless exact skill token in skills JSON list.
-                    $skillLike = '%'.$skill.'%';
-                    $inner->where('instructor_profiles.skills', 'like', $skillLike);
+                if ($matchedSubjectIds->isNotEmpty() && Schema::hasColumn('instructor_profiles', 'teaching_subject_ids')) {
+                    foreach ($matchedSubjectIds as $sid) {
+                        $inner->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (int) $sid)
+                            ->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (string) $sid);
+                    }
+
+                    $courseInstructorIds = AdvancedCourse::query()
+                        ->where('is_active', true)
+                        ->whereIn('academic_subject_id', $matchedSubjectIds)
+                        ->pluck('instructor_id')
+                        ->filter()
+                        ->unique()
+                        ->values();
+                    if ($courseInstructorIds->isNotEmpty()) {
+                        $inner->orWhereIn('instructor_profiles.user_id', $courseInstructorIds);
+                    }
                 }
             });
         }
 
         if ($stageYear) {
             $yearId = (int) $stageYear->id;
-            $query->whereHas('user', function ($u) use ($yearId) {
-                $u->whereHas('teachingLearningPaths', fn ($y) => $y->where('academic_years.id', $yearId));
+            $yearSubjectIds = Schema::hasTable('academic_subjects')
+                ? AcademicSubject::query()->active()->forYear($yearId)->pluck('id')->map(fn ($id) => (int) $id)->values()
+                : collect();
+
+            $query->where(function ($outer) use ($yearId, $yearSubjectIds) {
+                $outer->whereHas('user', function ($u) use ($yearId) {
+                    $u->whereHas('teachingLearningPaths', fn ($y) => $y->where('academic_years.id', $yearId));
+                });
+
+                if ($yearSubjectIds->isNotEmpty() && Schema::hasColumn('instructor_profiles', 'teaching_subject_ids')) {
+                    $outer->orWhere(function ($structured) use ($yearSubjectIds) {
+                        foreach ($yearSubjectIds as $sid) {
+                            $structured->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (int) $sid)
+                                ->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (string) $sid);
+                        }
+                    });
+                }
             });
         }
 

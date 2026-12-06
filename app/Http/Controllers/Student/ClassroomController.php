@@ -318,6 +318,17 @@ class ClassroomController extends Controller
                 ->with('error', 'انتهى هذا الاجتماع.');
         }
 
+        // مزامنة مدة الحصة من جلسة 1:1 إن وُجدت (قد تُنشأ الغرفة بمدة قديمة ثم يُحدَّد 50 د لاحقاً).
+        $isLinkedOneToOne = filled($meeting->one_to_one_session_id);
+        if ($isLinkedOneToOne) {
+            $meeting->loadMissing('oneToOneSession:id,duration_minutes,is_complimentary,scheduled_at');
+            $sessionDuration = (int) ($meeting->oneToOneSession?->duration_minutes ?: 0);
+            if ($sessionDuration >= 15 && (int) ($meeting->planned_duration_minutes ?: 0) !== $sessionDuration) {
+                $meeting->update(['planned_duration_minutes' => $sessionDuration]);
+                $meeting->refresh();
+            }
+        }
+
         // يبدأ العدّ فقط عندما يدخل المضيف (معلم/أدمن) — لا عند فتح الطالب للغرفة قبل «ادخل الآن».
         if (! $meeting->started_at && $canManageMeeting) {
             $meeting->update(['started_at' => now()]);
@@ -340,7 +351,6 @@ class ClassroomController extends Controller
         // لا نُغلق الحصة تلقائياً عند دخول الطالب بعد انتهاء المدة المخططة —
         // ذلك كان يطرد الطالب بينما المعلم يبقى داخل LiveKit وحيداً.
         // الإغلاق الرسمي فقط عبر ended_at (زر إنهاء المضيف) أو مهلة طويلة جداً (stale).
-        $isLinkedOneToOne = filled($meeting->one_to_one_session_id);
         $staleAfterMinutes = $isLinkedOneToOne
             ? max($effectiveDurationMinutes + 30, 60)
             : max($effectiveDurationMinutes + 180, 240);
@@ -365,26 +375,25 @@ class ClassroomController extends Controller
             $user,
             $canManageMeeting
         );
-        // العدّ التنازلي: لا نطرد أحداً لأن started_at أُحرق بدخول مبكر.
-        // للحصص 1:1 نفضّل scheduled_for كنقطة أساس عند وجودها.
+        // العدّ التنازلي للحصص 1:1: من لحظة بدء الغرفة فعلياً (started_at) ليعكس المدة المضبوطة كاملة
+        // عند فتح المحاضرة — لا نقتطع من scheduled_for إن تأخر الدخول قليلاً بعد الموعد.
         $meetingStartsAt = null;
         $isTrialSession = $isLinkedOneToOne && (bool) ($meeting->oneToOneSession?->is_complimentary ?? false);
-        if ($isTrialSession && ! $canManageMeeting && $meeting->scheduled_for) {
-            // الحصة التجريبية: عدّاد ثابت من وقت البدء الفعلي إلى نهاية المدة — لا يُعاد ضبطه عند تحديث الصفحة.
-            $meetingStartsAt = $meeting->scheduled_for->copy();
-            if ($meeting->started_at && $meeting->started_at->gt($meetingStartsAt)) {
-                $meetingStartsAt = $meeting->started_at->copy();
+        if ($isLinkedOneToOne) {
+            if ($isTrialSession && ! $canManageMeeting && $meeting->scheduled_for) {
+                $meetingStartsAt = $meeting->scheduled_for->copy();
+                if ($meeting->started_at && $meeting->started_at->gt($meetingStartsAt)) {
+                    $meetingStartsAt = $meeting->started_at->copy();
+                }
+            } else {
+                $meetingStartsAt = $meeting->started_at?->copy()
+                    ?? $meeting->scheduled_for?->copy()
+                    ?? now();
             }
             $meetingEndsAt = $meetingStartsAt->copy()->addMinutes($effectiveDurationMinutes);
-        } elseif ($isLinkedOneToOne && $meeting->scheduled_for) {
-            $anchor = $meeting->scheduled_for->copy();
-            if ($meeting->started_at && $meeting->started_at->gt($anchor)) {
-                $anchor = $meeting->started_at->copy();
+            if ($meetingEndsAt->lte(now()) && $canManageMeeting) {
+                $meetingEndsAt = now()->addMinutes(max(5, $effectiveDurationMinutes));
             }
-            $meetingEndsAt = $anchor->addMinutes($effectiveDurationMinutes);
-        } elseif ($isLinkedOneToOne) {
-            $anchor = $meeting->started_at?->copy() ?? now();
-            $meetingEndsAt = $anchor->copy()->addMinutes($effectiveDurationMinutes);
         } elseif ($canManageMeeting) {
             if ($meeting->started_at) {
                 $meetingEndsAt = $meeting->started_at->copy()->addMinutes($effectiveDurationMinutes);

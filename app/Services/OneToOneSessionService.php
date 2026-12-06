@@ -28,7 +28,12 @@ class OneToOneSessionService
     {
         $existing = $session->classroomMeeting;
         if ($existing) {
-            return $existing;
+            $duration = (int) ($session->duration_minutes ?: 50);
+            if ($duration >= 15 && (int) ($existing->planned_duration_minutes ?: 0) !== $duration) {
+                $existing->update(['planned_duration_minutes' => $duration]);
+            }
+
+            return $existing->fresh() ?? $existing;
         }
         if (! $session->scheduled_at || ! $session->instructor_id) {
             return null;

@@ -24,16 +24,26 @@ class AssignmentController extends Controller
     /** @var array<string, string> */
     private const ALLOWED_ASSIGNMENT_MIMES = [
         'application/pdf' => 'pdf',
+        'application/x-pdf' => 'pdf',
+        'application/acrobat' => 'pdf',
+        'application/vnd.adobe.pdf' => 'pdf',
         'application/msword' => 'doc',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
         'application/zip' => 'zip',
         'application/x-zip-compressed' => 'zip',
         'application/x-rar-compressed' => 'rar',
         'application/vnd.rar' => 'rar',
+        'application/octet-stream' => 'bin',
         'image/jpeg' => 'jpg',
+        'image/pjpeg' => 'jpg',
         'image/png' => 'png',
         'image/gif' => 'gif',
         'image/webp' => 'webp',
+    ];
+
+    /** @var list<string> */
+    private const ALLOWED_ASSIGNMENT_EXTENSIONS = [
+        'pdf', 'doc', 'docx', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'gif', 'webp',
     ];
 
     /**
@@ -491,15 +501,33 @@ class AssignmentController extends Controller
             'attachments.*' => [
                 'file',
                 'max:'.self::MAX_SUBMISSION_FILE_KB,
-                'mimetypes:application/pdf,application/x-pdf,application/octet-stream,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip,application/x-zip-compressed,application/x-rar-compressed,application/vnd.rar,image/jpeg,image/png,image/gif,image/webp',
-                'mimes:pdf,doc,docx,zip,rar,jpg,jpeg,png,gif,webp',
+                function (string $attribute, $value, \Closure $fail): void {
+                    if (! $value instanceof \Illuminate\Http\UploadedFile || ! $value->isValid()) {
+                        $fail('الملف غير صالح.');
+
+                        return;
+                    }
+                    $ext = strtolower((string) $value->getClientOriginalExtension());
+                    if (! in_array($ext, self::ALLOWED_ASSIGNMENT_EXTENSIONS, true)) {
+                        $fail('نوع الملف غير مسموح.');
+
+                        return;
+                    }
+                    $mime = strtolower((string) ($value->getMimeType() ?: ''));
+                    if ($mime !== ''
+                        && $mime !== 'application/octet-stream'
+                        && $mime !== 'binary/octet-stream'
+                        && ! array_key_exists($mime, self::ALLOWED_ASSIGNMENT_MIMES)) {
+                        // الامتداد مسموح — نمرّر حتى لو MIME المتصفح غير قياسي (شائع مع PDF/Word).
+                        return;
+                    }
+                },
             ],
             'direct_file_tokens' => 'nullable|array|max:'.self::MAX_SUBMISSION_ATTACHMENTS,
             'direct_file_tokens.*' => 'string|size:64',
         ], [
             'attachments.max' => 'لا يمكن رفع أكثر من '.self::MAX_SUBMISSION_ATTACHMENTS.' ملفات.',
             'attachments.*.max' => 'حجم الملف كبير جداً (الحد 40 ميجابايت لكل ملف).',
-            'attachments.*.mimes' => 'نوع الملف غير مسموح.',
         ]);
 
         $existingAttachments = [];
@@ -710,6 +738,9 @@ class AssignmentController extends Controller
     private function mimeToAssignmentExt(string $mime): string
     {
         $mime = strtolower(trim($mime));
+        if ($mime === 'application/octet-stream' || $mime === 'binary/octet-stream') {
+            return 'bin';
+        }
 
         return self::ALLOWED_ASSIGNMENT_MIMES[$mime] ?? 'pdf';
     }

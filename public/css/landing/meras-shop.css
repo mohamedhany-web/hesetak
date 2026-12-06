@@ -62,8 +62,14 @@ body.mc-body--shop .dp-hero__inner {
   padding-block: var(--dp-hero-pad-y);
   padding-bottom: clamp(2rem, 5vw, 3rem);
 }
+body.mc-body--shop {
+  font-size: calc(1rem * var(--mc-home-font-scale, 1));
+}
 body.mc-body--shop .dp-hero__copy {
   max-width: var(--dp-copy-max);
+}
+body.mc-body--shop .dp-hero--image-only .dp-hero__shade {
+  opacity: 0.35;
 }
 body.mc-body--shop .dp-hero .mc-eyebrow {
   color: rgba(255, 255, 255, 0.82);

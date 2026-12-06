@@ -1,5 +1,6 @@
 @php
     $isRtl = $isRtl ?? (app()->getLocale() === 'ar');
+    $heroCms = \App\Services\HomepageCmsSettings::heroForLocale();
     $heroWebp = public_path('img/mycourses/hero-tutor-student.webp');
     $heroFile = is_file($heroWebp) ? 'mycourses/hero-tutor-student.webp' : 'mycourses/hero-tutor-student.png';
     $heroImage = public_img_url($heroFile);
@@ -10,8 +11,17 @@
             $heroImage = $fromStorage;
         }
     }
+    $titleHtml = strip_tags($heroCms['title_html'], '<br><em><strong><span><b><i>');
+    $heroTitleStyle = '';
+    if (!empty($heroCms['title_size'])) {
+        $heroTitleStyle .= 'font-size:'.$heroCms['title_size'].';';
+    }
+    $heroLeadStyle = '';
+    if (!empty($heroCms['lead_size'])) {
+        $heroLeadStyle .= 'font-size:'.$heroCms['lead_size'].';';
+    }
 @endphp
-<section class="dp-hero" aria-labelledby="dp-hero-title">
+<section class="dp-hero{{ !empty($heroCms['hide_text']) ? ' dp-hero--image-only' : '' }}" @if(empty($heroCms['hide_text'])) aria-labelledby="dp-hero-title" @else aria-label="{{ $isRtl ? 'صورة الصفحة الرئيسية' : 'Homepage hero' }}" @endif>
   <figure class="dp-hero__media">
     <img
       src="{{ $heroImage }}"
@@ -24,11 +34,13 @@
     >
   </figure>
   <div class="dp-hero__shade" aria-hidden="true"></div>
+  @unless($heroCms['hide_text'])
   <div class="mc-container dp-shell dp-hero__inner">
     <div class="dp-hero__copy">
-      <p class="mc-eyebrow">{{ __('landing.mc.hero.eyebrow') }}</p>
-      <h1 class="dp-hero__title" id="dp-hero-title">{!! __('landing.mc.hero.title_html') !!}</h1>
-      <p class="dp-hero__lead">{{ __('landing.mc.hero.lead') }}</p>
+      <p class="mc-eyebrow">{{ $heroCms['eyebrow'] }}</p>
+      <h1 class="dp-hero__title" id="dp-hero-title"@if($heroTitleStyle !== '') style="{{ $heroTitleStyle }}"@endif>{!! $titleHtml !!}</h1>
+      <p class="dp-hero__lead"@if($heroLeadStyle !== '') style="{{ $heroLeadStyle }}"@endif>{{ $heroCms['lead'] }}</p>
+      @if(!empty($heroCms['show_search']))
       <div class="dp-hero__search-wrap">
         <label class="dp-hero__search-label" for="dp-hero-search">{{ $isRtl ? 'ابحث عن احتياجك' : 'Search what you need' }}</label>
         <form class="mc-search dp-hero__search" action="{{ route('public.search') }}" method="get" role="search">
@@ -53,9 +65,10 @@
           <a href="{{ route('public.pricing') }}" class="dp-hero__path-step">{{ $isRtl ? 'عدد الحصص' : 'Lessons' }}</a>
         </p>
       </div>
+      @endif
       <div class="dp-hero__actions">
-        <a href="{{ route('public.request') }}" class="mc-btn mc-btn--lg mc-btn--secondary">{{ __('landing.mc.hero.cta_request') }}</a>
-        <a href="{{ route('public.pricing') }}" class="mc-btn mc-btn--lg mc-btn--ghost-on-dark">{{ $isRtl ? 'تصفح الباقات' : 'Browse packages' }}</a>
+        <a href="{{ route('public.request') }}" class="mc-btn mc-btn--lg mc-btn--secondary">{{ $heroCms['cta_primary'] }}</a>
+        <a href="{{ route('public.pricing') }}" class="mc-btn mc-btn--lg mc-btn--ghost-on-dark">{{ $heroCms['cta_secondary'] }}</a>
         @auth
           <a href="{{ route('dashboard') }}" class="mc-btn mc-btn--lg mc-btn--ghost-on-dark">{{ __('landing.nav.dashboard') }}</a>
         @else
@@ -64,4 +77,5 @@
       </div>
     </div>
   </div>
+  @endunless
 </section>

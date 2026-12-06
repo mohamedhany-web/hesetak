@@ -10,11 +10,17 @@
             'id' => (int) $year->id,
             'slug' => (string) ($year->slug ?: $year->id),
             'name' => \App\Support\LocalizedCatalogLabel::text($year->name),
+            'curriculum_type' => strtolower(trim((string) ($year->curriculum_type ?? ''))),
             'subjects' => $year->subjects->map(function ($subject) {
+                $keys = method_exists($subject, 'curriculumTypeKeys')
+                    ? $subject->curriculumTypeKeys()
+                    : array_values(array_filter([strtolower(trim((string) ($subject->curriculum_type ?? '')))]));
+
                 return [
                     'id' => (int) $subject->id,
                     'slug' => (string) ($subject->slug ?: $subject->id),
                     'name' => \App\Support\LocalizedCatalogLabel::text($subject->name),
+                    'curriculum_types' => array_values($keys),
                 ];
             })->values(),
         ];

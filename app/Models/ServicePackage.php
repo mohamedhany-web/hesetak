@@ -441,12 +441,17 @@ class ServicePackage extends Model
 
     public function maxSelectableSubjects(): ?int
     {
+        $count = $this->packageSubjectCount();
         $cap = $this->max_subjects !== null ? (int) $this->max_subjects : null;
         if ($cap !== null && $cap > 0) {
+            // باقة بمواد متعددة وmax_subjects=1 غالباً إعداد قديم لباقة فردية — اسمح بكل مواد الباقة.
+            if ($cap < 2 && $count > 1) {
+                return $count;
+            }
+
             return $cap;
         }
 
-        $count = $this->packageSubjectCount();
         if ($count > 1) {
             return $count;
         }

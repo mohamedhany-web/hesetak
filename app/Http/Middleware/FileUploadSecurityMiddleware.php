@@ -23,37 +23,34 @@ class FileUploadSecurityMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->hasFile('*')) {
-            $files = $request->allFiles();
-            
-            foreach ($files as $key => $file) {
-                // معالجة ملف واحد أو مصفوفة
-                $fileArray = is_array($file) ? $file : [$file];
-                
-                foreach ($fileArray as $uploadedFile) {
-                    if ($uploadedFile && $uploadedFile->isValid()) {
-                        // التحقق من نوع الملف المسموح
-                        $allowedMimes = $this->getAllowedMimes($key);
-                        $maxSize = $this->getMaxSize($request, $key);
-                        
-                        $validation = $this->securityService->validateUploadedFile(
-                            $uploadedFile,
-                            $allowedMimes,
-                            $maxSize
-                        );
+        foreach ($request->allFiles() as $key => $file) {
+            $fileArray = is_array($file) ? $file : [$file];
 
-                        if (!$validation['valid']) {
-                            $this->securityService->logSuspiciousActivity(
-                                'Invalid File Upload',
-                                $request,
-                                'File: ' . $uploadedFile->getClientOriginalName() . ' - Errors: ' . implode(', ', $validation['errors'])
-                            );
-                            
-                            return back()
-                                ->withErrors([$key => $validation['errors']])
-                                ->withInput();
-                        }
-                    }
+            foreach ($fileArray as $uploadedFile) {
+                if (! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) {
+                    continue;
+                }
+
+                $fieldKey = is_string($key) ? $key : 'file';
+                $allowedMimes = $this->getAllowedMimes($fieldKey);
+                $maxSize = $this->getMaxSize($request, $fieldKey);
+
+                $validation = $this->securityService->validateUploadedFile(
+                    $uploadedFile,
+                    $allowedMimes,
+                    $maxSize
+                );
+
+                if (! $validation['valid']) {
+                    $this->securityService->logSuspiciousActivity(
+                        'Invalid File Upload',
+                        $request,
+                        'File: '.$uploadedFile->getClientOriginalName().' - Errors: '.implode(', ', $validation['errors'])
+                    );
+
+                    return back()
+                        ->withErrors([$fieldKey => $validation['errors']])
+                        ->withInput();
                 }
             }
         }

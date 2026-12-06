@@ -26,6 +26,7 @@ return [
                 ['label' => 'خدمات الموقع', 'permissions' => ['manage.site-services']],
                 ['label' => 'آراء الموقع (الرئيسية)', 'permissions' => ['manage.site-testimonials', 'manage.site-services']],
                 ['label' => 'إعدادات النظام', 'permissions' => ['manage.system-settings']],
+                ['label' => 'الصفحة الرئيسية (CMS)', 'permissions' => ['manage.about-page']],
                 ['label' => 'صفحة من نحن', 'permissions' => ['manage.about-page']],
                 ['label' => 'الأسئلة الشائعة', 'permissions' => ['manage.faq']],
             ],
