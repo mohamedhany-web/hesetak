@@ -42,7 +42,7 @@ class CoursesController extends Controller
 
         $query = (clone $baseQuery)
             ->with(['instructor:id,name', 'courseCategory:id,name'])
-            ->withCount('lessons');
+            ->withCount(['lessons', 'lectures']);
 
         if ($q !== '') {
             $like = '%'.$q.'%';

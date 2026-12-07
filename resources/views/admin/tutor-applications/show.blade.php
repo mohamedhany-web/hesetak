@@ -140,13 +140,27 @@
             </article>
 
             @php
-                $weeklyAvailability = data_get($application->answers, 'weekly_availability');
+                $answersBag = (array) ($application->answers ?? []);
+                $weeklyAvailability = data_get($answersBag, 'weekly_availability');
+                if (! is_array($weeklyAvailability) || $weeklyAvailability === []) {
+                    $weeklyAvailability = data_get($answersBag, 'availability');
+                }
                 $availabilityDayLabels = [
                     1 => 'الأحد', 2 => 'الاثنين', 3 => 'الثلاثاء', 4 => 'الأربعاء',
                     5 => 'الخميس', 6 => 'الجمعة', 7 => 'السبت',
                 ];
+                $hasWeeklySlots = false;
+                if (is_array($weeklyAvailability)) {
+                    foreach ($weeklyAvailability as $slotTimes) {
+                        $cleanTimes = array_filter(array_map(fn ($t) => trim((string) $t), (array) $slotTimes));
+                        if (count($cleanTimes)) {
+                            $hasWeeklySlots = true;
+                            break;
+                        }
+                    }
+                }
             @endphp
-            @if(is_array($weeklyAvailability) && count($weeklyAvailability))
+            @if($hasWeeklySlots)
                 <article class="rounded-2xl border border-line bg-surface p-5 shadow-soft">
                     <h3 class="text-base font-semibold text-ink">المواعيد المتاحة أسبوعياً</h3>
                     <p class="mt-1 text-xs text-muted">كما أدخلها المتقدّم في ملف التقديم (٤ أيام × ٣ أوقات).</p>
@@ -178,7 +192,7 @@
                     <h3 class="text-base font-semibold text-ink">إجابات نموذج التقديم</h3>
                     <dl class="mt-3 grid gap-3 text-sm">
                         @foreach($application->answers as $answerKey => $answer)
-                            @if($answerKey === 'weekly_availability') @continue @endif
+                            @if(in_array($answerKey, ['weekly_availability', 'availability'], true)) @continue @endif
                             @if(! is_array($answer)) @continue @endif
                             @php
                                 $label = $answer['label'] ?? 'حقل';

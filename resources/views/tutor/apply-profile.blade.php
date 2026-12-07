@@ -219,14 +219,27 @@
             </div>
           </div>
 
-          <div class="mc-ta-field is-wide">
+          @php
+            $savedAvailability = old('availability');
+            if (! is_array($savedAvailability)) {
+                $savedAvailability = data_get($saved, 'weekly_availability', data_get($application->answers ?? [], 'weekly_availability', []));
+            }
+            if (! is_array($savedAvailability)) {
+                $savedAvailability = [];
+            }
+          @endphp
+          <div class="mc-ta-field is-wide mc-ta-availability">
             <label>{{ $isRtl ? 'المواعيد المتاحة: 4 أيام، و3 أوقات مختلفة في كل يوم' : 'Availability: 4 days × 3 different times' }} <span class="mc-ta-req">*</span></label>
+            <p class="mc-ta-help">{{ $isRtl ? 'أدخل 3 أوقات مختلفة لكل يوم مختار. على الشاشات الضيقة تظهر الأوقات تحت بعضها.' : 'Enter 3 different times for each selected day. On narrow screens times stack vertically.' }}</p>
             @foreach([1 => 'الأحد', 2 => 'الاثنين', 3 => 'الثلاثاء', 4 => 'الأربعاء', 5 => 'الخميس', 6 => 'الجمعة', 7 => 'السبت'] as $day => $dayName)
-              <div style="display:grid;grid-template-columns:7rem repeat(3,1fr);gap:.4rem;margin-top:.4rem;align-items:center">
-                <span>{{ $dayName }}</span>
-                @for($slot = 0; $slot < 3; $slot++)
-                  <input type="time" name="availability[{{ $day }}][]" class="mc-input" value="{{ old('availability.'.$day.'.'.$slot) }}">
-                @endfor
+              @php $dayTimes = array_values((array) ($savedAvailability[$day] ?? $savedAvailability[(string) $day] ?? [])); @endphp
+              <div class="mc-ta-availability__row">
+                <span class="mc-ta-availability__day">{{ $dayName }}</span>
+                <div class="mc-ta-availability__times">
+                  @for($slot = 0; $slot < 3; $slot++)
+                    <input type="time" name="availability[{{ $day }}][]" class="mc-input" value="{{ $dayTimes[$slot] ?? '' }}">
+                  @endfor
+                </div>
               </div>
             @endforeach
             @error('availability')<p class="mc-ta-err">{{ $message }}</p>@enderror
@@ -351,6 +364,65 @@
     font-weight: 600;
     color: #1E4E8C;
     text-align: end;
+  }
+  .mc-ta__layout--profile {
+    width: 100%;
+    max-width: 78rem;
+  }
+  .mc-ta__layout--profile .mc-ta-card,
+  .mc-ta__layout--profile .mc-ta-form {
+    overflow: visible;
+  }
+  @media (min-width: 960px) {
+    .mc-ta__layout--profile {
+      grid-template-columns: minmax(200px, 0.55fr) minmax(0, 1.45fr);
+    }
+  }
+  @media (min-width: 1100px) {
+    .mc-ta__layout--profile {
+      grid-template-columns: minmax(220px, 0.55fr) minmax(0, 1.6fr);
+    }
+  }
+  .mc-ta-availability { overflow: visible; }
+  .mc-ta-availability__row {
+    display: grid;
+    grid-template-columns: minmax(4.75rem, 6.5rem) minmax(0, 1fr);
+    gap: .55rem .65rem;
+    margin-top: .55rem;
+    align-items: center;
+  }
+  .mc-ta-availability__day {
+    font-size: .86rem;
+    font-weight: 700;
+    color: #152A4A;
+  }
+  .mc-ta-availability__times {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .45rem;
+    min-width: 0;
+  }
+  .mc-ta-availability__times .mc-input {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-size: .9rem;
+    padding-inline: .45rem;
+  }
+  @media (max-width: 720px) {
+    .mc-ta-availability__row {
+      grid-template-columns: 1fr;
+      align-items: stretch;
+    }
+    .mc-ta-availability__times {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (min-width: 721px) and (max-width: 959px) {
+    .mc-ta-availability__times {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 </style>
 </body>

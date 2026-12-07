@@ -87,35 +87,30 @@
                 }
             }
           @endphp
-          <div class="mc-field">
-            <details class="mc-pric-subject-drop pbt-subject-drop" open id="pbt-subject-drop">
-              <summary class="mc-pric-subject-drop__summary">
-                <span class="mc-pric-subject-drop__label" data-pbt-subject-label>{{ $mixedSubjectSummary }}</span>
-                <small data-pbt-count style="font-weight:700">{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
-                <i class="fas fa-chevron-down" aria-hidden="true"></i>
-              </summary>
-              <div class="mc-pric-subject-drop__panel" role="list">
-                @foreach($subjects as $subject)
-                  @php $subjectOn = in_array((int) $subject->id, $selectedSubjectIds, true); @endphp
-                  <label class="mc-pric-subject-drop__opt {{ $subjectOn ? 'is-on' : '' }}" role="listitem">
-                    <span class="mc-pric-subject-drop__check" aria-hidden="true">@if($subjectOn)<i class="fas fa-check"></i>@endif</span>
-                    <input
-                      type="checkbox"
-                      name="subjects[]"
-                      value="{{ $subject->id }}"
-                      class="sr-only"
-                      style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0"
-                      @checked($subjectOn)
-                      data-subject-cap="{{ (int) $subjectCap }}"
-                      data-subject-name="{{ $subject->name }}"
-                      onchange="window.__hesetakCapSubjects && window.__hesetakCapSubjects(this)"
-                    >
-                    <span>{{ $subject->name }}</span>
-                  </label>
-                @endforeach
-              </div>
-            </details>
-            <button type="button" class="mc-btn mc-btn--sm mc-btn--secondary" style="margin-top:.5rem" id="pbt-refresh-teachers">{{ $isRtl ? 'تحديث المعلمين' : 'Refresh teachers' }}</button>
+          <div class="mc-field pbt-subject-picker" id="pbt-subject-drop">
+            <div class="pbt-subject-picker__head">
+              <span class="mc-pric-subject-drop__label" data-pbt-subject-label>{{ $mixedSubjectSummary }}</span>
+              <small data-pbt-count style="font-weight:700">{{ count($selectedSubjectIds) }}@if($maxSubjects) / {{ (int) $maxSubjects }}@endif</small>
+            </div>
+            <div class="pbt-subject-picker__panel" role="list">
+              @forelse($subjects as $subject)
+                @php $subjectOn = in_array((int) $subject->id, $selectedSubjectIds, true); @endphp
+                <label class="pbt-subject-picker__opt {{ $subjectOn ? 'is-on' : '' }}" role="listitem">
+                  <input
+                    type="checkbox"
+                    name="subjects[]"
+                    value="{{ $subject->id }}"
+                    @checked($subjectOn)
+                    data-subject-cap="{{ (int) $subjectCap }}"
+                    data-subject-name="{{ $subject->name }}"
+                  >
+                  <span>{{ $subject->name }}</span>
+                </label>
+              @empty
+                <p class="pbt-subjects-hint" style="margin:.35rem 0">{{ $isRtl ? 'لا توجد مواد لهذه المرحلة/المنهج.' : 'No subjects for this stage/curriculum.' }}</p>
+              @endforelse
+            </div>
+            <button type="button" class="mc-btn mc-btn--sm mc-btn--secondary" style="margin-top:.5rem" id="pbt-refresh-teachers">{{ $isRtl ? 'تطبيق اختيار المواد' : 'Apply subject selection' }}</button>
           </div>
           <input type="hidden" name="sessions" value="{{ (int) $sessions }}">
         @else
@@ -281,7 +276,31 @@
   .pbt-subjects-hint { color: var(--mc-muted, #5b6b7d); }
   .pbt-page-section { overflow-x: clip; overflow-y: visible; }
   .pbt-layout { min-width: 0; align-items: start; }
-  .pbt-subject-drop .mc-pric-subject-drop__panel { max-height: min(16rem, 50vh); }
+  .pbt-subject-picker {
+    border: 1px solid var(--mc-line, #dfe5ee);
+    border-radius: 14px;
+    background: #fff;
+    padding: .65rem .7rem .75rem;
+  }
+  .pbt-subject-picker__head {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    margin-bottom: .45rem; font-size: .9rem; font-weight: 750;
+  }
+  .pbt-subject-picker__panel {
+    display: grid; gap: .2rem; max-height: min(16rem, 50vh); overflow: auto;
+  }
+  .pbt-subject-picker__opt {
+    display: flex; align-items: flex-start; gap: .55rem;
+    min-height: 40px; padding: .45rem .55rem; border-radius: 10px;
+    font-size: .86rem; font-weight: 650; color: var(--mc-ink-soft, #334155);
+    cursor: pointer; user-select: none;
+  }
+  .pbt-subject-picker__opt:hover { background: var(--mc-navy-soft, #eef2f8); color: var(--mc-navy, #0b1b33); }
+  .pbt-subject-picker__opt.is-on { background: rgba(30, 78, 140, 0.12); color: var(--mc-navy-deep, #0b1b33); font-weight: 800; }
+  .pbt-subject-picker__opt input[type="checkbox"] {
+    width: 1.1rem; height: 1.1rem; margin-top: .15rem; flex: none;
+    accent-color: var(--mc-navy, #1e4e8c); cursor: pointer;
+  }
   .mc-body--dir .pbt-page-section .mc-container { max-width: 100%; }
   @media (max-width: 860px) {
     .mc-section > .mc-container[style*="grid-template-columns"],
@@ -365,37 +384,32 @@
 window.__hesetakCapSubjects = function (el) {
   var cap = parseInt(el.getAttribute('data-subject-cap') || '0', 10);
   if (!cap || cap < 1) cap = 0;
-  var form = el.form;
+  var form = el.form || document.getElementById('pkg-booking-filters');
   if (!form) return;
   var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="subjects[]"]'));
   var checked = boxes.filter(function (b) { return b.checked; });
   var counter = form.querySelector('[data-pbt-count]');
   var summaryLabel = form.querySelector('[data-pbt-subject-label]');
-  var drop = document.getElementById('pbt-subject-drop');
   function syncOpt(box) {
-    var label = box.closest('.mc-pric-subject-drop__opt');
+    var label = box.closest('.pbt-subject-picker__opt, .mc-pric-subject-drop__opt');
     if (!label) return;
     label.classList.toggle('is-on', box.checked);
-    var mark = label.querySelector('.mc-pric-subject-drop__check');
-    if (mark) mark.innerHTML = box.checked ? '<i class="fas fa-check"></i>' : '';
   }
   boxes.forEach(syncOpt);
-  if (counter) counter.textContent = Math.min(checked.length, cap || checked.length) + (cap ? ' / ' + cap : '');
   if (checked.length > cap && cap > 0) {
     el.checked = false;
     syncOpt(el);
     checked = boxes.filter(function (b) { return b.checked; });
-    if (counter) counter.textContent = cap + ' / ' + cap;
     var modal = document.getElementById('pbt-upsell');
     if (modal) modal.hidden = false;
   }
+  if (counter) counter.textContent = checked.length + (cap ? ' / ' + cap : '');
   if (summaryLabel) {
-  var names = checked.map(function (b) { return b.getAttribute('data-subject-name') || ''; }).filter(Boolean);
-  if (names.length === 0) summaryLabel.textContent = {{ $isRtl ? "'اختر المواد'" : "'Choose subjects'" }};
+    var names = checked.map(function (b) { return b.getAttribute('data-subject-name') || ''; }).filter(Boolean);
+    if (names.length === 0) summaryLabel.textContent = {{ $isRtl ? "'اختر المواد'" : "'Choose subjects'" }};
     else if (names.length <= 2) summaryLabel.textContent = names.join({{ $isRtl ? "'، '" : "', '" }});
     else summaryLabel.textContent = names.slice(0, 2).join({{ $isRtl ? "'، '" : "', '" }}) + ' +' + (names.length - 2);
   }
-  if (drop && typeof drop.open === 'boolean') drop.open = true;
 };
 window.__pbtRefreshMixed = function (form, delay) {
   if (!form) return;
@@ -404,34 +418,23 @@ window.__pbtRefreshMixed = function (form, delay) {
   clearTimeout(window.__pbtMixedTimer);
   window.__pbtMixedTimer = setTimeout(function () {
     var url = location.pathname + '?' + params.toString();
-    fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-      .then(function (r) { if (!r.ok) throw new Error('bad'); return r.text(); })
-      .then(function (html) {
-        var doc = new DOMParser().parseFromString(html, 'text/html');
-        var layout = document.getElementById('pbt-layout');
-        var freshLayout = doc.getElementById('pbt-layout');
-        if (layout && freshLayout) {
-          layout.outerHTML = freshLayout.outerHTML;
-        }
-        ['pbt-summary', 'pbt-schedule'].forEach(function (id) {
-          var fresh = doc.getElementById(id), current = document.getElementById(id);
-          if (fresh && current) current.innerHTML = fresh.innerHTML;
-        });
-        history.replaceState(null, '', url);
-        var drop = document.getElementById('pbt-subject-drop');
-        if (drop) drop.open = true;
-        window.__pbtBindMixedRefresh && window.__pbtBindMixedRefresh();
-      })
-      .catch(function () { form.submit(); });
+    window.location.assign(url);
   }, delay || 0);
 };
 window.__pbtBindMixedRefresh = function () {
-  var btn = document.getElementById('pbt-refresh-teachers');
   var form = document.getElementById('pkg-booking-filters');
-  if (!btn || !form || btn.dataset.pbtBound === '1') return;
-  btn.dataset.pbtBound = '1';
-  btn.addEventListener('click', function () {
-    window.__pbtRefreshMixed && window.__pbtRefreshMixed(form, 0);
+  if (!form || form.dataset.pbtBound === '1') return;
+  form.dataset.pbtBound = '1';
+  var btn = document.getElementById('pbt-refresh-teachers');
+  if (btn) {
+    btn.addEventListener('click', function () {
+      window.__pbtRefreshMixed && window.__pbtRefreshMixed(form, 0);
+    });
+  }
+  form.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.name !== 'subjects[]') return;
+    window.__hesetakCapSubjects && window.__hesetakCapSubjects(t);
   });
 };
 window.__pbtBindMixedRefresh();

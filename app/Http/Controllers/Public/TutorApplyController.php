@@ -381,7 +381,23 @@ class TutorApplyController extends Controller
         $statusBeforeSubmit = $application->status;
 
         try {
+            $normalizedAvailability = $this->normalizeWeeklyAvailability(
+                (array) $request->input('availability', [])
+            );
+            $completeDays = 0;
+            foreach ($normalizedAvailability as $times) {
+                if (count($times) >= 3) {
+                    $completeDays++;
+                }
+            }
+            if ($completeDays < 4) {
+                throw ValidationException::withMessages([
+                    'availability' => 'حدّد 4 أيام على الأقل، وفي كل يوم 3 أوقات مختلفة.',
+                ]);
+            }
+
             $processed = HiringFormService::processSubmission($form, $request, $application, $user);
+            $processed['answers']['weekly_availability'] = $normalizedAvailability;
             HiringFormService::applyMappedToApplication(
                 $application,
                 $processed['mapped'],
@@ -399,29 +415,21 @@ class TutorApplyController extends Controller
             \App\Services\TeacherSpecialtyMatcher::applyToApplication($application, $normalized);
             \App\Services\TeacherSpecialtyMatcher::assertComplete($application->fresh());
 
-            $completeDays = 0;
-            foreach ((array) $request->input('availability', []) as $times) {
-                $clean = array_values(array_unique(array_filter(array_map(
-                    fn ($time) => trim((string) $time),
-                    (array) $times
-                ))));
-                if (count($clean) >= 3) {
-                    $completeDays++;
-                }
-            }
-            if ($completeDays < 4) {
-                throw ValidationException::withMessages([
-                    'availability' => 'حدّد 4 أيام على الأقل، وفي كل يوم 3 أوقات مختلفة.',
-                ]);
-            }
-            $answers = (array) ($application->answers ?? []);
-            $answers['weekly_availability'] = $request->input('availability', []);
+            // إعادة تثبيت المواعيد بعد أي تحديث لاحق على answers.
+            $answers = (array) ($application->fresh()->answers ?? []);
+            $answers['weekly_availability'] = $normalizedAvailability;
             $application->forceFill([
                 'email' => $user->email,
                 'user_id' => $user->id,
                 'answers' => $answers,
             ])->save();
             HiringFormService::syncUserAndProfile($user, $application->fresh(), $processed['mapped']);
+
+            $persisted = (array) ($application->fresh()->answers ?? []);
+            if (empty($persisted['weekly_availability'])) {
+                $persisted['weekly_availability'] = $normalizedAvailability;
+                $application->forceFill(['answers' => $persisted])->save();
+            }
 
             $profile = \App\Models\InstructorProfile::query()->where('user_id', $user->id)->first();
             if ($profile) {
@@ -506,7 +514,9 @@ class TutorApplyController extends Controller
         $mergedAnswers = array_replace_recursive($existingAnswers, $incomingAnswers);
 
         if ($request->has('availability')) {
-            $mergedAnswers['weekly_availability'] = $request->input('availability', []);
+            $mergedAnswers['weekly_availability'] = $this->normalizeWeeklyAvailability(
+                (array) $request->input('availability', [])
+            );
         }
 
         $updates = ['answers' => $mergedAnswers];
@@ -539,6 +549,30 @@ class TutorApplyController extends Controller
         $application->forceFill($updates)->save();
 
         return response()->json(['ok' => true, 'saved_at' => now()->toIso8601String()]);
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $availability
+     * @return array<string, list<string>>
+     */
+    private function normalizeWeeklyAvailability(array $availability): array
+    {
+        $normalized = [];
+        foreach ($availability as $day => $times) {
+            $dayKey = (string) ((int) $day);
+            if ((int) $dayKey < 1 || (int) $dayKey > 7) {
+                continue;
+            }
+            $clean = array_values(array_unique(array_filter(array_map(
+                static fn ($time) => trim((string) $time),
+                (array) $times
+            ), static fn ($time) => $time !== '')));
+            if ($clean !== []) {
+                $normalized[$dayKey] = $clean;
+            }
+        }
+
+        return $normalized;
     }
 
     private function captureUtmToSession(Request $request): void

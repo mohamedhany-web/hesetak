@@ -151,7 +151,10 @@
               $cover = $course->thumbnail_url;
               $instructorName = $course->instructor->name ?? '';
               $categoryName = $course->courseCategory->name ?? '';
-              $lessonsCount = (int) ($course->lessons_count ?? 0);
+              $lessonsCount = max(
+                  (int) ($course->lessons_count ?? 0),
+                  (int) ($course->lectures_count ?? 0)
+              );
               $hours = (int) ($course->duration_hours ?? 0);
               $listPrice = (float) ($course->price ?? 0);
               $payPrice = method_exists($course, 'effectiveCheckoutPrice')

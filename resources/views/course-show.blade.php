@@ -25,7 +25,10 @@
 
     $categoryDisplay = $course->courseCategory?->name ?? '';
     $hours = (int) ($course->duration_hours ?? 0);
-    $lessonsCount = (int) ($course->lessons_count ?? 0);
+    $lessonsCount = max(
+        (int) ($course->lessons_count ?? 0),
+        (int) ($course->lectures_count ?? 0)
+    );
     $level = trim((string) ($course->level ?? ''));
     $learnPoints = $course->what_you_learn
         ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $course->what_you_learn) ?: [])))

@@ -18,7 +18,7 @@ class CourseShowController extends Controller
             ->where('id', $id)
             ->where('is_active', true)
             ->with(['academicSubject', 'instructor', 'courseCategory'])
-            ->withCount('lessons')
+            ->withCount(['lessons', 'lectures'])
             ->firstOrFail();
 
         $isEnrolled = auth()->check() && auth()->user()->isEnrolledIn($course->id);
@@ -40,7 +40,7 @@ class CourseShowController extends Controller
                 fn ($query) => $query->where('is_featured', true)
             )
             ->with(['instructor:id,name', 'courseCategory:id,name'])
-            ->withCount('lessons')
+            ->withCount(['lessons', 'lectures'])
             ->orderByDesc('is_featured')
             ->orderByDesc('id')
             ->limit(3)
@@ -52,7 +52,7 @@ class CourseShowController extends Controller
                 ->where('id', '!=', $course->id)
                 ->whereNotIn('id', $relatedCourses->pluck('id'))
                 ->with(['instructor:id,name', 'courseCategory:id,name'])
-                ->withCount('lessons')
+                ->withCount(['lessons', 'lectures'])
                 ->orderByDesc('is_featured')
                 ->limit(3 - $relatedCourses->count())
                 ->get();
