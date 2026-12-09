@@ -86,6 +86,9 @@ class PackageBookingController extends Controller
         if ($selectedSubjectIds === [] && $subjectId) {
             $selectedSubjectIds = [$subjectId];
         }
+        if ($isMixed && $maxSubjects !== null && $maxSubjects > 0 && count($selectedSubjectIds) > $maxSubjects) {
+            $selectedSubjectIds = array_slice($selectedSubjectIds, 0, $maxSubjects);
+        }
 
         $visibleSubjects = $selectedSubjectIds !== []
             ? $subjects->whereIn('id', $selectedSubjectIds)->values()
@@ -209,6 +212,10 @@ class PackageBookingController extends Controller
             ->all();
         if ($subjectIds === [] && $request->filled('subject')) {
             $subjectIds = [(int) $request->integer('subject')];
+        }
+        $mixedCap = $servicePackage->maxSelectableSubjects();
+        if ($mixedCap !== null && $mixedCap > 0 && count($subjectIds) > $mixedCap) {
+            $subjectIds = array_slice($subjectIds, 0, $mixedCap);
         }
 
         $subjects = AcademicSubject::query()
@@ -798,9 +805,15 @@ class PackageBookingController extends Controller
 
         foreach ($subjects as $subject) {
             $sid = (int) $subject->id;
-            $map[$sid] = $this->teacherProfilesForBooking($yearId, $sid, $curriculum);
+            $map[$sid] = $this->teacherProfilesForBooking($yearId, $sid, $curriculum, true);
             if ($map[$sid]->isEmpty() && $yearId) {
-                $map[$sid] = $this->teacherProfilesForBooking(null, $sid, $curriculum);
+                $map[$sid] = $this->teacherProfilesForBooking(null, $sid, $curriculum, true);
+            }
+            if ($map[$sid]->isEmpty() && $curriculum !== '') {
+                $map[$sid] = $this->teacherProfilesForBooking($yearId, $sid, '', true);
+            }
+            if ($map[$sid]->isEmpty() && $yearId && $curriculum !== '') {
+                $map[$sid] = $this->teacherProfilesForBooking(null, $sid, '', true);
             }
         }
 
@@ -810,11 +823,17 @@ class PackageBookingController extends Controller
     /**
      * @return \Illuminate\Support\Collection<int, \App\Models\InstructorProfile>
      */
-    protected function teacherProfilesForBooking(?int $yearId, ?int $subjectId, string $curriculum)
-    {
+    protected function teacherProfilesForBooking(
+        ?int $yearId,
+        ?int $subjectId,
+        string $curriculum,
+        bool $matchSkillsText = false,
+    ) {
         $query = PublicInstructorDirectory::approvedActiveQuery()
             ->with(['user:'.implode(',', PublicInstructorDirectory::userSelect())]);
 
+        $subject = null;
+        $related = collect();
         if ($subjectId && Schema::hasColumn('instructor_profiles', 'teaching_subject_ids')) {
             $subject = AcademicSubject::query()->find($subjectId);
             $related = AcademicSubjectMatcher::idsForSkill(
@@ -824,10 +843,25 @@ class PackageBookingController extends Controller
             if ($related->isEmpty()) {
                 $related = collect([(int) $subjectId]);
             }
-            $query->where(function ($q) use ($related) {
+            // بدون سنة: وسّع المعرفات عبر كل السنوات لنفس اسم المادة.
+            if ($yearId) {
+                $crossYear = AcademicSubjectMatcher::idsForSkill(
+                    (string) ($subject?->slug ?: $subject?->name ?: (string) $subjectId),
+                    null
+                );
+                $related = $related->merge($crossYear)->unique()->values();
+            }
+            $query->where(function ($q) use ($related, $matchSkillsText, $subject) {
                 foreach ($related as $sid) {
                     $q->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (int) $sid)
                         ->orWhereJsonContains('instructor_profiles.teaching_subject_ids', (string) $sid);
+                }
+                if ($matchSkillsText && $subject) {
+                    $name = trim((string) $subject->name);
+                    if ($name !== '') {
+                        $q->orWhere('instructor_profiles.skills', 'like', '%'.$name.'%')
+                            ->orWhere('instructor_profiles.headline', 'like', '%'.$name.'%');
+                    }
                 }
             });
         }
@@ -838,23 +872,31 @@ class PackageBookingController extends Controller
             });
         }
 
-        return $query->limit(48)->get()
+        $profiles = $query->limit(64)->get()
             ->filter(fn ($p) => PublicInstructorDirectory::isPublishableListing($p))
-            ->when($curriculum !== '', function ($collection) use ($curriculum) {
-                return $collection->filter(function ($p) use ($curriculum) {
-                    $hay = implode(' ', [
-                        (string) ($p->headline ?? ''),
-                        (string) ($p->skills ?? ''),
-                        (string) ($p->bio ?? ''),
-                    ]);
-
-                    return HesetakMatchCatalog::profileMatchesCurriculumType(
-                        method_exists($p, 'curriculumTypeKeys') ? $p->curriculumTypeKeys() : null,
-                        $curriculum,
-                        $hay
-                    );
-                });
-            })
             ->values();
+
+        if ($curriculum === '') {
+            return $profiles->take(48)->values();
+        }
+
+        $matched = $profiles->filter(function ($p) use ($curriculum) {
+            $skills = $p->skills;
+            $skillsText = is_array($skills) ? implode(' ', $skills) : (string) $skills;
+            $hay = implode(' ', [
+                (string) ($p->headline ?? ''),
+                $skillsText,
+                (string) ($p->bio ?? ''),
+            ]);
+
+            return HesetakMatchCatalog::profileMatchesCurriculumType(
+                method_exists($p, 'curriculumTypeKeys') ? $p->curriculumTypeKeys() : null,
+                $curriculum,
+                $hay
+            );
+        })->values();
+
+        // منهج الفلتر تفضيلي: إن صفر النتائج أعد القائمة بعد مطابقة المادة فقط.
+        return ($matched->isNotEmpty() ? $matched : $profiles)->take(48)->values();
     }
 }

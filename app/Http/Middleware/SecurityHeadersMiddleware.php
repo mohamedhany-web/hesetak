@@ -32,6 +32,7 @@ class SecurityHeadersMiddleware
                 'student.live-sessions.*',
                 'instructor.live-sessions.*',
                 'admin.live-sessions.*',
+                'tutor.interview.join',
             );
             $response->headers->set(
                 'Permissions-Policy',

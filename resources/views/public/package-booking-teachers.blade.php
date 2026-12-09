@@ -9,7 +9,9 @@
   $teachersBySubject = $teachersBySubject ?? [];
   $selectedSubjectIds = collect($selectedSubjectIds ?? [])->map(fn ($id) => (int) $id)->filter()->values()->all();
   $subjects = $subjects ?? collect();
-  $subjectCap = $maxSubjects ?: max(1, $subjects->count());
+  $subjectCap = $isMixed
+      ? max(1, (int) ($maxSubjects ?: 1))
+      : ($maxSubjects ?: max(1, $subjects->count()));
   $isUrgent = ! empty($isUrgent);
   $mixedAwaitingSubjects = $isMixed && count($selectedSubjectIds) === 0;
 @endphp
@@ -241,7 +243,7 @@
       @endif
     </div>
     @else
-    <p class="mc-lead pbt-subjects-hint" style="margin:0;max-width:28rem">{{ $isRtl ? 'حدّد المواد من القائمة أعلاه ثم اضغط «تحديث المعلمين» لعرض المعلمين والمواعيد.' : 'Choose subjects above, then tap «Refresh teachers» to see teachers and slots.' }}</p>
+    <p class="mc-lead pbt-subjects-hint" style="margin:0;max-width:28rem">{{ $isRtl ? 'حدّد المواد من القائمة (حد أقصى '.((int) $subjectCap).') ثم اضغط «تطبيق اختيار المواد» لعرض المعلمين.' : 'Pick subjects (max '.((int) $subjectCap).'), then tap «Apply subject selection» to show teachers.' }}</p>
     @endunless
   </div>
 </section>
@@ -382,10 +384,11 @@
 </style>
 <script>
 window.__hesetakCapSubjects = function (el) {
-  var cap = parseInt(el.getAttribute('data-subject-cap') || '0', 10);
-  if (!cap || cap < 1) cap = 0;
-  var form = el.form || document.getElementById('pkg-booking-filters');
+  var form = (el && el.form) || document.getElementById('pkg-booking-filters');
   if (!form) return;
+  var capAttr = (el && el.getAttribute('data-subject-cap')) || form.getAttribute('data-subject-cap') || '0';
+  var cap = parseInt(capAttr, 10);
+  if (!cap || cap < 1) cap = 0;
   var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="subjects[]"]'));
   var checked = boxes.filter(function (b) { return b.checked; });
   var counter = form.querySelector('[data-pbt-count]');
@@ -393,16 +396,23 @@ window.__hesetakCapSubjects = function (el) {
   function syncOpt(box) {
     var label = box.closest('.pbt-subject-picker__opt, .mc-pric-subject-drop__opt');
     if (!label) return;
-    label.classList.toggle('is-on', box.checked);
+    label.classList.toggle('is-on', !!box.checked);
   }
-  boxes.forEach(syncOpt);
-  if (checked.length > cap && cap > 0) {
+  if (checked.length > cap && cap > 0 && el && el.checked) {
     el.checked = false;
-    syncOpt(el);
     checked = boxes.filter(function (b) { return b.checked; });
     var modal = document.getElementById('pbt-upsell');
     if (modal) modal.hidden = false;
   }
+  boxes.forEach(function (box) {
+    syncOpt(box);
+    if (!cap) {
+      box.disabled = false;
+      return;
+    }
+    // اقفل الباقي عند الوصول للحد حتى لا يتخطّى المستخدم 3 مواد.
+    box.disabled = !box.checked && checked.length >= cap;
+  });
   if (counter) counter.textContent = checked.length + (cap ? ' / ' + cap : '');
   if (summaryLabel) {
     var names = checked.map(function (b) { return b.getAttribute('data-subject-name') || ''; }).filter(Boolean);
@@ -413,11 +423,25 @@ window.__hesetakCapSubjects = function (el) {
 };
 window.__pbtRefreshMixed = function (form, delay) {
   if (!form) return;
-  var params = new URLSearchParams(new FormData(form));
-  params.delete('subject');
+  window.__hesetakCapSubjects && window.__hesetakCapSubjects(form.querySelector('input[name="subjects[]"]'));
+  var params = new URLSearchParams();
+  var curriculum = form.querySelector('[name="curriculum"]');
+  var year = form.querySelector('[name="year"]');
+  var sessions = form.querySelector('[name="sessions"]');
+  var urgent = form.querySelector('[name="urgent"]');
+  if (curriculum && curriculum.value) params.set('curriculum', curriculum.value);
+  if (year && year.value) params.set('year', year.value);
+  if (sessions && sessions.value) params.set('sessions', sessions.value);
+  if (urgent && urgent.value) params.set('urgent', urgent.value);
+  var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="subjects[]"]:checked'));
+  boxes.forEach(function (box) {
+    if (box.disabled) return;
+    params.append('subjects[]', box.value);
+  });
   clearTimeout(window.__pbtMixedTimer);
   window.__pbtMixedTimer = setTimeout(function () {
     var url = location.pathname + '?' + params.toString();
+    try { sessionStorage.setItem('pbt-scroll:' + location.pathname, String(window.scrollY || 0)); } catch (e) {}
     window.location.assign(url);
   }, delay || 0);
 };
@@ -425,17 +449,38 @@ window.__pbtBindMixedRefresh = function () {
   var form = document.getElementById('pkg-booking-filters');
   if (!form || form.dataset.pbtBound === '1') return;
   form.dataset.pbtBound = '1';
+  form.setAttribute('data-subject-cap', String({{ (int) $subjectCap }}));
   var btn = document.getElementById('pbt-refresh-teachers');
   if (btn) {
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      var checked = form.querySelectorAll('input[name="subjects[]"]:checked');
+      if (!checked.length) {
+        alert({{ $isRtl ? "'اختر مادة واحدةً على الأقل ثم اضغط تطبيق.'" : "'Pick at least one subject, then apply.'" }});
+        return;
+      }
       window.__pbtRefreshMixed && window.__pbtRefreshMixed(form, 0);
     });
   }
+  form.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || t.name !== 'subjects[]' || t.type !== 'checkbox') return;
+    var cap = parseInt(form.getAttribute('data-subject-cap') || '0', 10) || 0;
+    if (!cap) return;
+    var already = form.querySelectorAll('input[name="subjects[]"]:checked').length;
+    // قبل اكتمال التبديل: إن كان سيُفعَّل فوق الحد امنعه.
+    if (!t.checked && already >= cap) {
+      e.preventDefault();
+      var modal = document.getElementById('pbt-upsell');
+      if (modal) modal.hidden = false;
+    }
+  }, true);
   form.addEventListener('change', function (e) {
     var t = e.target;
     if (!t || t.name !== 'subjects[]') return;
     window.__hesetakCapSubjects && window.__hesetakCapSubjects(t);
   });
+  window.__hesetakCapSubjects(form.querySelector('input[name="subjects[]"]'));
 };
 window.__pbtBindMixedRefresh();
 (function () {

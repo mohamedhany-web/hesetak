@@ -237,7 +237,10 @@
                 <span class="mc-ta-availability__day">{{ $dayName }}</span>
                 <div class="mc-ta-availability__times">
                   @for($slot = 0; $slot < 3; $slot++)
-                    <input type="time" name="availability[{{ $day }}][]" class="mc-input" value="{{ $dayTimes[$slot] ?? '' }}">
+                    <label class="mc-ta-availability__slot">
+                      <span class="mc-ta-availability__slot-label">{{ $isRtl ? ('وقت '.($slot + 1)) : ('Time '.($slot + 1)) }}</span>
+                      <input type="time" name="availability[{{ $day }}][]" class="mc-input" value="{{ $dayTimes[$slot] ?? '' }}" step="60">
+                    </label>
                   @endfor
                 </div>
               </div>
@@ -386,42 +389,73 @@
   .mc-ta-availability { overflow: visible; }
   .mc-ta-availability__row {
     display: grid;
-    grid-template-columns: minmax(4.75rem, 6.5rem) minmax(0, 1fr);
-    gap: .55rem .65rem;
-    margin-top: .55rem;
-    align-items: center;
+    grid-template-columns: minmax(5.5rem, 7rem) minmax(0, 1fr);
+    gap: .65rem .75rem;
+    margin-top: .7rem;
+    align-items: start;
   }
   .mc-ta-availability__day {
-    font-size: .86rem;
-    font-weight: 700;
+    font-size: .95rem;
+    font-weight: 800;
     color: #152A4A;
+    padding-top: .65rem;
   }
   .mc-ta-availability__times {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: .45rem;
+    grid-template-columns: repeat(3, minmax(7.5rem, 1fr));
+    gap: .55rem .65rem;
     min-width: 0;
   }
-  .mc-ta-availability__times .mc-input {
+  .mc-ta-availability__slot {
+    display: grid;
+    gap: .25rem;
     min-width: 0;
+  }
+  .mc-ta-availability__slot-label {
+    font-size: .72rem;
+    font-weight: 700;
+    color: #5b6b82;
+  }
+  .mc-ta-availability__times .mc-input,
+  .mc-ta-availability__times input[type="time"] {
+    min-width: 7.25rem;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
-    font-size: .9rem;
-    padding-inline: .45rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    line-height: 1.2;
+    min-height: 2.75rem;
+    padding: .55rem .65rem;
+    color: #0b1b33;
+    background: #fff;
+    border: 1.5px solid #c9d4e4;
+    border-radius: .65rem;
+  }
+  .mc-ta-availability__times input[type="time"]::-webkit-calendar-picker-indicator {
+    opacity: .75;
+    cursor: pointer;
+    scale: 1.15;
+  }
+  @media (max-width: 1100px) {
+    .mc-ta-availability__times {
+      grid-template-columns: 1fr;
+    }
+    .mc-ta-availability__times .mc-input,
+    .mc-ta-availability__times input[type="time"] {
+      min-width: 0;
+      font-size: 1.12rem;
+      min-height: 3rem;
+    }
   }
   @media (max-width: 720px) {
     .mc-ta-availability__row {
       grid-template-columns: 1fr;
       align-items: stretch;
     }
-    .mc-ta-availability__times {
-      grid-template-columns: 1fr;
-    }
-  }
-  @media (min-width: 721px) and (max-width: 959px) {
-    .mc-ta-availability__times {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .mc-ta-availability__day {
+      padding-top: 0;
     }
   }
 </style>

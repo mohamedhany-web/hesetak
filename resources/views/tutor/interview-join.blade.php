@@ -17,7 +17,7 @@
                 'livekitToken' => $livekitToken,
                 'user' => $user,
                 'lkRole' => $lkRole ?? 'participant',
-                'lkTheme' => 'student',
+                'lkTheme' => ($lkRole ?? '') === 'host' ? 'instructor' : 'student',
                 'lkLeaveUrl' => route('tutor.interview.pick'),
                 'lkStartAudio' => true,
                 'lkStartVideo' => true,
