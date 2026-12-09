@@ -16,7 +16,18 @@
     <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-6 space-y-4">
         <div class="flex flex-wrap justify-between gap-2">
             <h2 class="text-xl font-bold text-slate-900">{{ $session->course->title ?? '—' }}</h2>
-            <span class="px-3 py-1 rounded-full bg-slate-100 text-sm font-semibold">{{ $session->statusLabel() }}</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-slate-100 text-sm font-semibold">{{ $session->statusLabel() }}</span>
+                @if($session->status === \App\Models\OneToOneSession::STATUS_COMPLETED && Route::has('admin.session-reports.edit') && auth()->user()?->hasPermission('manage.session-reports'))
+                    <a href="{{ route('admin.session-reports.edit', $session) }}" class="inline-flex h-9 items-center gap-2 rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700">
+                        {{ $session->teacherReport ? 'تعديل تقرير الحصة' : 'كتابة تقرير الحصة' }}
+                    </a>
+                @elseif($session->teacherReport && Route::has('admin.session-reports.show') && auth()->user()?->hasPermission('manage.session-reports'))
+                    <a href="{{ route('admin.session-reports.show', $session->teacherReport) }}" class="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-sky-700 hover:bg-sky-50">
+                        عرض تقرير الحصة
+                    </a>
+                @endif
+            </div>
         </div>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div>

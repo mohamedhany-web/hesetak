@@ -292,6 +292,14 @@ final class AdminOpsGuideCatalog
 ),
                     ],
                     [
+                        'title' => 'تقارير الحصص',
+                        'route' => 'admin.session-reports.index',
+                        'body' => 'عرض وكتابة تقارير الحصص الظاهرة للطالب (نفس نموذج المعلم).',
+                        'tips' => array (
+  0 => 'يمكن منح صلاحية manage.session-reports لأي حساب أدمن/موظف',
+),
+                    ],
+                    [
                         'title' => 'تقارير الحصص (قبل الصرف)',
                         'route' => 'admin.one-to-one-report-queue.index',
                         'body' => 'تقارير معلمين ناقصة تمنع إقفال الأجر — الحق المتأخر فوراً.',

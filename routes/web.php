@@ -2034,6 +2034,11 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
 
         Route::get('/one-to-one-report-queue', [\App\Http\Controllers\Admin\OneToOneReportQueueController::class, 'index'])->name('one-to-one-report-queue.index');
 
+        Route::get('/session-reports', [\App\Http\Controllers\Admin\SessionReportController::class, 'index'])->name('session-reports.index');
+        Route::get('/session-reports/{report}', [\App\Http\Controllers\Admin\SessionReportController::class, 'show'])->name('session-reports.show');
+        Route::get('/one-to-one-sessions/{oneToOneSession}/session-report', [\App\Http\Controllers\Admin\SessionReportController::class, 'edit'])->name('session-reports.edit');
+        Route::post('/one-to-one-sessions/{oneToOneSession}/session-report', [\App\Http\Controllers\Admin\SessionReportController::class, 'save'])->name('session-reports.save');
+
         Route::get('/platform-wallets', [\App\Http\Controllers\Admin\PlatformWalletHubController::class, 'index'])->name('platform-wallets.index');
 
         Route::get('/parents', [\App\Http\Controllers\Admin\ParentChildController::class, 'index'])->name('parents.index');

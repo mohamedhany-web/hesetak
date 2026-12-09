@@ -50,6 +50,7 @@
             || $u->hasPermission('manage.packages')
             || $u->hasPermission('manage.courses')
             || $u->hasPermission('manage.attendance')
+            || $u->hasPermission('manage.session-reports')
             || $u->hasPermission('view.reports');
     @endphp
     <!-- Navigation -->
@@ -312,6 +313,7 @@
                     || request()->routeIs('admin.consultations.*')
                     || request()->routeIs('admin.one-to-one-sessions.*')
                     || request()->routeIs('admin.one-to-one-report-queue.*')
+                    || request()->routeIs('admin.session-reports.*')
                     || request()->routeIs('admin.parents.*')
                     || request()->routeIs('admin.student-lesson-cleanup.*')
                     || request()->routeIs('admin.placement.*')
@@ -379,7 +381,15 @@
                     </li>
                     @endif
 
-                    @if(($isFull || $u->hasPermission('manage.tutoring-groups') || $u->hasPermission('manage.courses')) && Route::has('admin.one-to-one-report-queue.index'))
+                    @if(($isFull || $u->hasPermission('manage.session-reports')) && Route::has('admin.session-reports.index'))
+                    <li>
+                        <a href="{{ route('admin.session-reports.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.session-reports.*') ? 'active' : '' }}">
+                            <i class="fas fa-clipboard-list"></i><span>تقارير الحصص</span>
+                        </a>
+                    </li>
+                    @endif
+
+                    @if(($isFull || $u->hasPermission('manage.tutoring-groups') || $u->hasPermission('manage.courses') || $u->hasPermission('manage.session-reports')) && Route::has('admin.one-to-one-report-queue.index'))
                     <li>
                         <a href="{{ route('admin.one-to-one-report-queue.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.one-to-one-report-queue.*') ? 'active' : '' }}">
                             <i class="fas fa-file-alt"></i><span>تقارير الحصص (قبل الصرف)</span>

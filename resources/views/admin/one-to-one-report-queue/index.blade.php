@@ -93,10 +93,18 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3 text-end">
-                                <a href="{{ route('admin.one-to-one-sessions.show', $session) }}"
-                                   class="inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-semibold text-accent hover:bg-accent-soft">
-                                    فتح الحصة
-                                </a>
+                                <div class="inline-flex flex-wrap justify-end gap-2">
+                                    @if($session->status === \App\Models\OneToOneSession::STATUS_COMPLETED && Route::has('admin.session-reports.edit') && auth()->user()?->hasPermission('manage.session-reports'))
+                                        <a href="{{ route('admin.session-reports.edit', $session) }}"
+                                           class="inline-flex h-9 items-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-white hover:bg-[#0d4f4a]">
+                                            كتابة التقرير
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('admin.one-to-one-sessions.show', $session) }}"
+                                       class="inline-flex h-9 items-center gap-2 rounded-xl border border-line px-3 text-xs font-semibold text-accent hover:bg-accent-soft">
+                                        فتح الحصة
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty

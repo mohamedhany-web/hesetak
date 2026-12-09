@@ -20,13 +20,56 @@ class OneToOneSessionReportService
         if ((int) $session->instructor_id !== (int) $instructor->id) {
             throw new InvalidArgumentException('هذه الحصة غير مخصصة لك.');
         }
+
+        return self::persistReport($session, $data, notifyAsInstructor: true);
+    }
+
+    /**
+     * الأدمن يكتب/يعدّل التقرير باسم معلم الحصة (يظهر للطالب كتقرير المعلم).
+     *
+     * @param  array{summary: string, topics_covered?: ?string, performance_level?: ?string, homework?: ?string, next_steps?: ?string}  $data
+     */
+    public static function submitByAdmin(OneToOneSession $session, User $admin, array $data): OneToOneSessionReport
+    {
+        if (! $session->instructor_id) {
+            throw new InvalidArgumentException('لا يوجد معلم مرتبط بهذه الحصة.');
+        }
+
+        $report = self::persistReport($session, $data, notifyAsInstructor: true);
+
+        try {
+            if (class_exists(\App\Models\ActivityLog::class)) {
+                \App\Models\ActivityLog::logActivity(
+                    'admin_session_report_saved',
+                    $report,
+                    null,
+                    [
+                        'session_id' => $session->id,
+                        'admin_id' => $admin->id,
+                        'instructor_id' => $session->instructor_id,
+                    ],
+                    'حفظ تقرير حصة من الأدمن'
+                );
+            }
+        } catch (\Throwable) {
+            // لا يفشل الحفظ إن تعذّر التسجيل
+        }
+
+        return $report;
+    }
+
+    /**
+     * @param  array{summary: string, topics_covered?: ?string, performance_level?: ?string, homework?: ?string, next_steps?: ?string}  $data
+     */
+    private static function persistReport(OneToOneSession $session, array $data, bool $notifyAsInstructor): OneToOneSessionReport
+    {
         if ($session->status !== OneToOneSession::STATUS_COMPLETED) {
             throw new InvalidArgumentException('يمكن رفع التقرير بعد اكتمال الحصة فقط.');
         }
 
         $existing = $session->teacherReport()->first();
         $payload = [
-            'instructor_id' => $instructor->id,
+            'instructor_id' => (int) $session->instructor_id,
             'student_id' => $session->student_id,
             'summary' => trim((string) $data['summary']),
             'topics_covered' => self::clean($data['topics_covered'] ?? null),
@@ -42,7 +85,9 @@ class OneToOneSessionReportService
                 'submitted_at' => now(),
             ]);
 
-        self::notifyStudent($session, $report, (bool) $existing);
+        if ($notifyAsInstructor) {
+            self::notifyStudent($session, $report, (bool) $existing);
+        }
         OneToOneSessionService::accrueInstructorEarningWhenReported($session);
 
         return $report->fresh();

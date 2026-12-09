@@ -56,6 +56,7 @@ class PermissionsSeeder extends Seeder
             ['name' => 'manage.question-bank', 'display_name' => 'إدارة بنك الأسئلة', 'description' => 'إدارة بنك الأسئلة', 'group' => 'إدارة المحتوى'],
             ['name' => 'manage.attendance', 'display_name' => 'إدارة الحضور (لوحة الأدمن)', 'description' => 'عرض وإدارة الحضور والربط مع Teams من لوحة التحكم', 'group' => 'إدارة المحتوى'],
             ['name' => 'manage.tutoring-groups', 'display_name' => 'إدارة المجموعات الفردية والجماعية', 'description' => 'إنشاء مجموعات الحجز (فردي/جماعي) وجداول عمل المدربين والحجوزات — منفصل عن الكورسات', 'group' => 'إدارة المحتوى'],
+            ['name' => 'manage.session-reports', 'display_name' => 'تقارير الحصص (كتابة وعرض)', 'description' => 'عرض وكتابة تقارير حصص 1:1 التي يراها الطالب (نفس نموذج المعلم) من لوحة الإدارة', 'group' => 'التحكم بالطلاب'],
 
             // إدارة الصفحات الخارجية
             ['name' => 'manage.about-page', 'display_name' => 'إدارة صفحة «من نحن»', 'description' => 'تعديل محتوى صفحة من نحن (الإدارة العليا) من لوحة الأدمن', 'group' => 'إدارة الصفحات الخارجية'],

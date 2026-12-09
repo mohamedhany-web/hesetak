@@ -133,7 +133,7 @@ class OneToOneSessionController extends Controller
 
     public function show(OneToOneSession $oneToOneSession): View
     {
-        $oneToOneSession->load(['student', 'instructor', 'course', 'classroomMeeting', 'enrollment', 'bookedBy', 'entitlement.order', 'studentUnlockedBy']);
+        $oneToOneSession->load(['student', 'instructor', 'course', 'classroomMeeting', 'enrollment', 'bookedBy', 'entitlement.order', 'studentUnlockedBy', 'teacherReport']);
 
         $availability = OneToOneAvailabilityService::rulesForInstructor((int) $oneToOneSession->instructor_id);
         $upcomingSlots = OneToOneAvailabilityService::availableSlots(
