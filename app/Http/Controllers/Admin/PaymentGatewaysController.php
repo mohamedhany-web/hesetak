@@ -12,6 +12,7 @@ use App\Services\PayPalSettings;
 use App\Services\PaymentGatewaySettings;
 use App\Services\NeoLeapService;
 use App\Services\NeoLeapSettings;
+use App\Services\PackageCheckoutCopySettings;
 use App\Services\StripeService;
 use App\Services\StripeSettings;
 use Illuminate\Http\RedirectResponse;
@@ -79,6 +80,7 @@ class PaymentGatewaysController extends Controller
             'paypalWebhookUrl' => url('/webhooks/paypal'),
             'stripeWebhookUrl' => url('/webhooks/stripe'),
             'kashierCallbackUrl' => url()->route('public.checkout.kashier.callback'),
+            'checkoutCopy' => PackageCheckoutCopySettings::raw(),
         ]);
     }
 
@@ -176,8 +178,14 @@ class PaymentGatewaysController extends Controller
 
         NeoLeapSettings::save(['enabled' => $neoleapEnabled]);
 
+        foreach (PackageCheckoutCopySettings::editableKeys() as $copyKey) {
+            // فارغ مقصود = إخفاء/استخدام البنود الافتراضية حسب الحقل (لا نرجع للقيمة الافتراضية المخزّنة)
+            Setting::setValue($copyKey, (string) $request->input($copyKey, ''));
+        }
+        PackageCheckoutCopySettings::forgetCache();
+
         return redirect()->route('admin.payment-gateways.index')
-            ->with('success', 'تم حفظ تفعيل بوابات الدفع وبيانات الاتصال.');
+            ->with('success', 'تم حفظ تفعيل بوابات الدفع وبيانات الاتصال ونصوص صفحة الدفع.');
     }
 
     public function testPaypal(Request $request): RedirectResponse

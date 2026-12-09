@@ -205,30 +205,37 @@
             <li><i class="fas fa-chalkboard-user" aria-hidden="true"></i>{{ $isRtl ? 'يمكن تغيير المعلم دون خسارة الرصيد' : 'Switch teachers without losing credit' }}</li>
           </ul>
 
+          @php
+            $checkoutCopy = $checkoutCopy ?? \App\Services\PackageCheckoutCopySettings::forLocale($locale);
+          @endphp
           <div class="mc-co-policies">
-            <h2 class="mc-co-policies__title">{{ $isRtl ? 'قبل الدفع' : 'Before you pay' }}</h2>
-            <ul>
-              <li>
-                <span>{{ $isRtl ? 'الضريبة' : 'Tax' }}</span>
-                <strong>{{ $isRtl ? 'السعر المعروض يشمل الضريبة إن وُجدت؛ لا رسوم إضافية مخفية عند الدفع.' : 'Displayed price includes tax if applicable; no hidden fees at checkout.' }}</strong>
-              </li>
-              <li>
-                <span>{{ $isRtl ? 'صلاحية الرصيد' : 'Credit validity' }}</span>
-                <strong>{{ $package->validityLabel() }}</strong>
-              </li>
-              <li>
-                <span>{{ $isRtl ? 'الإلغاء والتأجيل' : 'Cancel / reschedule' }}</span>
-                <strong>{{ $isRtl ? 'يمكن تأجيل الحصة وفق سياسة الجدولة المعروضة عند الحجز. إلغاء الحصة قبل موعدها يعيد الرصيد عادةً إلى باقتك.' : 'Reschedule according to the booking policy shown when you pick a slot. Cancelling ahead of time typically returns the unit to your package.' }}</strong>
-              </li>
-              <li>
-                <span>{{ $isRtl ? 'الاسترجاع' : 'Refunds' }}</span>
-                <strong><a href="{{ route('public.refund') }}">{{ $isRtl ? 'راجع سياسة الاسترجاع' : 'Read the refund policy' }}</a></strong>
-              </li>
-              <li>
-                <span>{{ $isRtl ? 'تغيير المعلم' : 'Change teacher' }}</span>
-                <strong>{{ $isRtl ? 'نعم — رصيد الحصص يبقى في حسابك ويمكن حجزه مع أي معلم معتمد مناسب.' : 'Yes — session credit stays in your account and can be booked with any matching accredited teacher.' }}</strong>
-              </li>
-            </ul>
+            <h2 class="mc-co-policies__title">{{ $checkoutCopy['prepay_title'] }}</h2>
+            @if(($checkoutCopy['prepay_body'] ?? '') !== '')
+              <div class="mc-co-policies__custom" style="font-size:.9rem;line-height:1.7;white-space:pre-line">{{ $checkoutCopy['prepay_body'] }}</div>
+            @else
+              <ul>
+                <li>
+                  <span>{{ $isRtl ? 'الضريبة' : 'Tax' }}</span>
+                  <strong>{{ $isRtl ? 'السعر المعروض يشمل الضريبة إن وُجدت؛ لا رسوم إضافية مخفية عند الدفع.' : 'Displayed price includes tax if applicable; no hidden fees at checkout.' }}</strong>
+                </li>
+                <li>
+                  <span>{{ $isRtl ? 'صلاحية الرصيد' : 'Credit validity' }}</span>
+                  <strong>{{ $package->validityLabel() }}</strong>
+                </li>
+                <li>
+                  <span>{{ $isRtl ? 'الإلغاء والتأجيل' : 'Cancel / reschedule' }}</span>
+                  <strong>{{ $isRtl ? 'يمكن تأجيل الحصة وفق سياسة الجدولة المعروضة عند الحجز. إلغاء الحصة قبل موعدها يعيد الرصيد عادةً إلى باقتك.' : 'Reschedule according to the booking policy shown when you pick a slot. Cancelling ahead of time typically returns the unit to your package.' }}</strong>
+                </li>
+                <li>
+                  <span>{{ $isRtl ? 'الاسترجاع' : 'Refunds' }}</span>
+                  <strong><a href="{{ route('public.refund') }}">{{ $isRtl ? 'راجع سياسة الاسترجاع' : 'Read the refund policy' }}</a></strong>
+                </li>
+                <li>
+                  <span>{{ $isRtl ? 'تغيير المعلم' : 'Change teacher' }}</span>
+                  <strong>{{ $isRtl ? 'نعم — رصيد الحصص يبقى في حسابك ويمكن حجزه مع أي معلم معتمد مناسب.' : 'Yes — session credit stays in your account and can be booked with any matching accredited teacher.' }}</strong>
+                </li>
+              </ul>
+            @endif
           </div>
         </div>
       </aside>
@@ -405,7 +412,7 @@
               <a href="{{ $waUrl }}" class="mc-btn mc-btn--md mc-btn--outline" style="margin-top:.75rem" target="_blank" rel="noopener">
                 <i class="fab fa-whatsapp" aria-hidden="true"></i> {{ $isRtl ? 'مساعدة واتساب' : 'WhatsApp help' }}
               </a>
-            @else
+            @elseif(! $canPayOnline)
               <div class="mc-co-alert is-err">
                 <strong>{{ $isRtl ? 'لا توجد طريقة دفع متاحة' : 'No payment method available' }}</strong>
                 <p>{{ $isRtl ? 'فعّل بوابة الدفع من الأدمن أو تواصل عبر واتساب.' : 'Enable a payment gateway in admin, or contact us on WhatsApp.' }}</p>
@@ -425,11 +432,12 @@
               @endif
             </div>
 
-            <p class="mc-co-note">
-              {{ $isRtl
-                ? 'تُخصم حصة واحدة عند اكتمال الدرس، وليس عند الحجز. يمكنك متابعة الرصيد من لوحة الطالب.'
-                : 'One credit is deducted when the lesson completes, not at booking. Track balance from your student dashboard.' }}
-            </p>
+            @php
+              $checkoutCopy = \App\Services\PackageCheckoutCopySettings::forLocale($locale);
+            @endphp
+            @if(($checkoutCopy['note'] ?? '') !== '')
+              <p class="mc-co-note">{{ $checkoutCopy['note'] }}</p>
+            @endif
           </div>
         </div>
       </section>

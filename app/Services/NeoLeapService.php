@@ -145,15 +145,18 @@ class NeoLeapService
     {
         $this->assertConfigured();
 
-        $trandata = trim(urldecode($trandata));
+        $trandata = $this->normalizeIncomingTrandata($trandata);
         if ($trandata === '') {
             throw new RuntimeException('trandata فارغ من NeoLeap.');
         }
 
         $plain = $this->decrypt($trandata);
-        $decoded = json_decode($plain, true);
+        // مواصفات ARB/NeoLeap: بعد فك التشفير غالباً ما يكون الناتج URL-encoded JSON
+        $decoded = $this->decodeCallbackPlaintext($plain);
         if (! is_array($decoded)) {
-            // بعض الردود تُرجع مصفوفة داخل مصفوفة
+            Log::warning('NeoLeap trandata plaintext is not JSON', [
+                'plain_preview' => mb_substr(preg_replace('/\s+/', ' ', $plain) ?? '', 0, 180),
+            ]);
             throw new RuntimeException('تعذّر قراءة trandata بعد فك التشفير.');
         }
 
@@ -183,21 +186,38 @@ class NeoLeapService
     /**
      * Transaction inquiry via tranportal.htm
      *
+     * NeoLeap/ARB يتطلب amt (+ غالباً currencyCode) حتى مع الاستعلام — بدونها IPAY0100023.
+     *
      * @return array<string, mixed>
      */
-    public function inquire(string $trackId, ?string $paymentId = null, ?string $transId = null): array
-    {
+    public function inquire(
+        string $trackId,
+        ?string $paymentId = null,
+        ?string $transId = null,
+        ?float $amount = null,
+        ?string $currency = null,
+    ): array {
         $this->assertConfigured();
+
+        $currency = strtoupper(trim((string) ($currency ?: NeoLeapSettings::currency())));
+        $amt = $amount !== null ? $this->formatAmount($amount) : null;
 
         $payload = [
             'id' => NeoLeapSettings::tranportalId(),
             'password' => NeoLeapSettings::password(),
             'action' => (string) self::ACTION_INQUIRY,
             'trackId' => $trackId,
+            'currencyCode' => $this->currencyCode($currency),
             'udf5' => 'TrackID',
         ];
+        if ($amt !== null) {
+            $payload['amt'] = $amt;
+        }
         if ($paymentId) {
             $payload['paymentId'] = $paymentId;
+            // عند الاستعلام بـ PaymentID: بعض التكاملات تضع المعرّف في transId + udf5=PaymentID
+            $payload['transId'] = $paymentId;
+            $payload['udf5'] = 'PaymentID';
         }
         if ($transId) {
             $payload['transId'] = $transId;
@@ -396,14 +416,16 @@ class NeoLeapService
         $raw = $this->postJson(NeoLeapSettings::tranportalUrl(), $body);
         $row = $this->firstRow($raw);
 
-        // إن رجعت trandata مشفّرة في الرد، نفكها
+        // إن رجعت trandata مشفّرة في الرد، نفكها (حتى مع status=2 قد تحمل تفاصيل أوضح)
         if (! empty($row['trandata']) && is_string($row['trandata'])) {
             try {
-                $inner = json_decode($this->decrypt($row['trandata']), true);
+                $inner = $this->decodeCallbackPlaintext($this->decrypt($row['trandata']));
                 if (is_array($inner)) {
-                    return array_is_list($inner) && isset($inner[0]) && is_array($inner[0])
+                    $decoded = array_is_list($inner) && isset($inner[0]) && is_array($inner[0])
                         ? $inner[0]
                         : $inner;
+
+                    return array_merge($row, $decoded);
                 }
             } catch (Throwable) {
                 // أعد الصف كما هو
@@ -508,5 +530,54 @@ class NeoLeapService
         if (! NeoLeapSettings::isConfigured()) {
             throw new RuntimeException('إعدادات NeoLeap غير مكتملة (Tranportal ID / Password / Key / IV).');
         }
+    }
+
+    private function normalizeIncomingTrandata(string $trandata): string
+    {
+        $value = trim($trandata);
+        // إزالة غلاف quotes إن وُجد، وفك ترميز URL حتى مرتين (بعض المتصفحات/البوابات تضاعفه)
+        $value = trim($value, "\"'");
+        for ($i = 0; $i < 2; $i++) {
+            $decoded = rawurldecode(str_replace('+', '%20', $value));
+            if ($decoded === $value) {
+                break;
+            }
+            $value = trim($decoded);
+        }
+
+        return trim($value);
+    }
+
+    /**
+     * @return array<int|string, mixed>|null
+     */
+    private function decodeCallbackPlaintext(string $plain): ?array
+    {
+        $candidates = [];
+        $trimmed = trim($plain);
+        $candidates[] = $trimmed;
+        $candidates[] = trim(rawurldecode(str_replace('+', '%20', $trimmed)));
+        $candidates[] = trim(urldecode($trimmed));
+
+        // بعض الردود تكون hex لـ UTF-8 JSON
+        if (ctype_xdigit($trimmed) && (strlen($trimmed) % 2) === 0 && strlen($trimmed) >= 4) {
+            $bin = @hex2bin($trimmed);
+            if (is_string($bin) && $bin !== '') {
+                $candidates[] = trim($bin);
+                $candidates[] = trim(rawurldecode($bin));
+            }
+        }
+
+        foreach (array_unique($candidates) as $candidate) {
+            if ($candidate === '') {
+                continue;
+            }
+            $decoded = json_decode($candidate, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+
+        return null;
     }
 }

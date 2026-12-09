@@ -22,8 +22,13 @@ class InputSanitizationMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Webhooks خارجية (n8n، تسجيلات البث) — مدخلات JSON قد تحتوي كلمات تقنية تُصادَف خطأً كـ SQL/XSS
-        if ($request->is('api/n8n/*') || $request->is('api/live-recordings/register')) {
+        // Webhooks خارجية (n8n، تسجيلات البث، رجوع NeoLeap) — لا تُمسّ trandata المشفّر
+        if (
+            $request->is('api/n8n/*')
+            || $request->is('api/live-recordings/register')
+            || $request->is('checkout/neoleap/return')
+            || $request->is('checkout/neoleap/error')
+        ) {
             return $next($request);
         }
 

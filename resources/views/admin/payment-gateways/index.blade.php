@@ -498,6 +498,49 @@ NEOLEAP_CURRENCY=SAR</pre>
             </div>
         </article>
 
+        @php $checkoutCopy = $checkoutCopy ?? \App\Services\PackageCheckoutCopySettings::raw(); @endphp
+        <article class="{{ $panel }}">
+            <div class="{{ $sectionHead }}">
+                <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent"><i class="fas fa-file-alt"></i></span>
+                <div>
+                    <h3 class="text-base font-semibold text-ink">نصوص صفحة دفع الباقات</h3>
+                    <p class="text-xs text-muted">تظهر في صفحة checkout للباقات (قبل الدفع + ملاحظة أسفل زر الدفع).</p>
+                </div>
+            </div>
+            <div class="{{ $sectionBody }}">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="{{ $label }}" for="pkg_checkout_prepay_title_ar">عنوان «قبل الدفع» (عربي)</label>
+                        <input type="text" name="pkg_checkout_prepay_title_ar" id="pkg_checkout_prepay_title_ar"
+                               value="{{ old('pkg_checkout_prepay_title_ar', $checkoutCopy['pkg_checkout_prepay_title_ar'] ?? '') }}"
+                               class="{{ $input }}">
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="pkg_checkout_prepay_title_en">Before you pay title (EN)</label>
+                        <input type="text" name="pkg_checkout_prepay_title_en" id="pkg_checkout_prepay_title_en" dir="ltr"
+                               value="{{ old('pkg_checkout_prepay_title_en', $checkoutCopy['pkg_checkout_prepay_title_en'] ?? '') }}"
+                               class="{{ $input }}">
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="pkg_checkout_prepay_body_ar">محتوى قبل الدفع (عربي) — إن تُرك فارغاً تبقى البنود الافتراضية</label>
+                        <textarea name="pkg_checkout_prepay_body_ar" id="pkg_checkout_prepay_body_ar" rows="5" class="{{ $input }}">{{ old('pkg_checkout_prepay_body_ar', $checkoutCopy['pkg_checkout_prepay_body_ar'] ?? '') }}</textarea>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="pkg_checkout_prepay_body_en">Before-pay body (EN) — empty keeps default bullets</label>
+                        <textarea name="pkg_checkout_prepay_body_en" id="pkg_checkout_prepay_body_en" rows="5" dir="ltr" class="{{ $input }}">{{ old('pkg_checkout_prepay_body_en', $checkoutCopy['pkg_checkout_prepay_body_en'] ?? '') }}</textarea>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="pkg_checkout_note_ar">ملاحظة أسفل زر الدفع (عربي)</label>
+                        <textarea name="pkg_checkout_note_ar" id="pkg_checkout_note_ar" rows="3" class="{{ $input }}">{{ old('pkg_checkout_note_ar', $checkoutCopy['pkg_checkout_note_ar'] ?? '') }}</textarea>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="pkg_checkout_note_en">Note under pay button (EN)</label>
+                        <textarea name="pkg_checkout_note_en" id="pkg_checkout_note_en" rows="3" dir="ltr" class="{{ $input }}">{{ old('pkg_checkout_note_en', $checkoutCopy['pkg_checkout_note_en'] ?? '') }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </article>
+
         <div class="flex flex-wrap items-center gap-3">
             <button type="submit" class="btn-press inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-6 text-sm font-medium text-white shadow-soft transition hover:bg-accent/90">
                 <i class="fas fa-save"></i>

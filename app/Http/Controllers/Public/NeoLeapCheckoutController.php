@@ -14,6 +14,7 @@ use App\Services\StudentEntitlementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use App\Support\StudentExclusiveSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -208,21 +209,30 @@ class NeoLeapCheckoutController extends Controller
         // errorURL لا تعتمد لتفعيل الطلب — حتى لو وصلت trandata ناجحة بالخطأ
         $trandata = (string) ($request->input('trandata') ?: $request->query('trandata', ''));
         $order = null;
+        $parsed = null;
         if ($trandata !== '') {
             try {
                 $parsed = app(NeoLeapService::class)->parseCallbackTrandata($trandata);
                 $order = $this->resolveOrderFromCallback($parsed, $request);
-                if ($order && ($parsed['success'] ?? false) && $order->status === Order::STATUS_PENDING) {
-                    Log::warning('NeoLeap success payload posted to errorURL — processing as success return', [
-                        'order_id' => $order->id,
-                        'track_id' => $parsed['track_id'] ?? null,
-                    ]);
-
-                    return $this->handleCallback($request, expectSuccess: true);
-                }
             } catch (Throwable) {
-                // تجاهل فك التشفير في مسار الخطأ
+                // تجاهل فك التشفير في مسار الخطأ — نحاول inquiry أدناه
             }
+        }
+
+        if ($parsed === null) {
+            $parsed = $this->recoverParsedFromInquiry($request);
+            if ($parsed) {
+                $order = $this->resolveOrderFromCallback($parsed, $request);
+            }
+        }
+
+        if ($order && ($parsed['success'] ?? false) && $order->status === Order::STATUS_PENDING) {
+            Log::warning('NeoLeap success payload posted to errorURL — processing as success return', [
+                'order_id' => $order->id,
+                'track_id' => $parsed['track_id'] ?? null,
+            ]);
+
+            return $this->handleCallback($request, expectSuccess: true);
         }
 
         $target = $order ? $this->retryUrl($order) : route('orders.index');
@@ -271,6 +281,8 @@ class NeoLeapCheckoutController extends Controller
                 $track,
                 $callbackPaymentId !== '' ? $callbackPaymentId : ($storedPaymentId !== '' ? $storedPaymentId : null),
                 isset($parsed['ref']) ? (string) $parsed['ref'] : null,
+                (float) $locked->amount,
+                $currency,
             );
 
             $txn = (string) ($parsed['ref'] ?? $parsed['payment_id'] ?? $track ?: ('neoleap-'.$locked->id));
@@ -302,19 +314,27 @@ class NeoLeapCheckoutController extends Controller
             return $this->errorFromNeoLeap($request);
         }
 
+        $parsed = null;
         $trandata = (string) ($request->input('trandata') ?: $request->query('trandata', ''));
-        if ($trandata === '') {
-            return redirect()->route('orders.index')
-                ->with('error', 'لم تصل بيانات تأكيد الدفع من NeoLeap.');
+        if ($trandata !== '') {
+            try {
+                $parsed = app(NeoLeapService::class)->parseCallbackTrandata($trandata);
+            } catch (Throwable $e) {
+                Log::warning('NeoLeap callback decrypt failed', [
+                    'error' => $e->getMessage(),
+                    'payment_id' => $request->input('paymentid') ?: $request->query('PaymentID'),
+                ]);
+            }
         }
 
-        try {
-            $parsed = app(NeoLeapService::class)->parseCallbackTrandata($trandata);
-        } catch (Throwable $e) {
-            Log::warning('NeoLeap callback decrypt failed', ['error' => $e->getMessage()]);
+        // إن فشل trandata أو لم يصل: استعلام tranportal بمعرّف الدفع/التتبع
+        if ($parsed === null) {
+            $parsed = $this->recoverParsedFromInquiry($request);
+        }
 
+        if ($parsed === null) {
             return redirect()->route('orders.index')
-                ->with('error', 'تعذّر قراءة رد NeoLeap.');
+                ->with('error', 'لم تصل بيانات تأكيد الدفع من NeoLeap.');
         }
 
         $order = $this->resolveOrderFromCallback($parsed, $request);
@@ -324,10 +344,7 @@ class NeoLeapCheckoutController extends Controller
         }
 
         if ($order->status === Order::STATUS_APPROVED) {
-            if (! Auth::check() && $order->user_id) {
-                Auth::loginUsingId((int) $order->user_id);
-                $request->session()->regenerate();
-            }
+            $this->restoreBuyerSession($request, $order);
 
             return redirect()->to($this->successUrl($order))
                 ->with('success', 'تم الدفع مسبقاً وتم تفعيل الطلب.');
@@ -351,13 +368,115 @@ class NeoLeapCheckoutController extends Controller
         }
 
         // استعادة الجلسة بعد رجوع بوابة الدفع (POST عبر نطاق مختلف قد يُسقط الكوكي)
-        if (! Auth::check() && $order->user_id) {
+        $this->restoreBuyerSession($request, $order);
+
+        return redirect()->to($this->successUrl($order->fresh()))
+            ->with('success', 'تم الدفع عبر NeoLeap بنجاح وتم تفعيل الطلب.');
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function recoverParsedFromInquiry(Request $request): ?array
+    {
+        $paymentId = trim((string) (
+            $request->input('paymentid')
+            ?: $request->input('paymentId')
+            ?: $request->query('PaymentID')
+            ?: $request->query('paymentId')
+            ?: $request->query('paymentid')
+            ?: ''
+        ));
+        $trackId = trim((string) (
+            $request->input('trackid')
+            ?: $request->input('trackId')
+            ?: $request->query('trackId')
+            ?: $request->query('trackid')
+            ?: ''
+        ));
+
+        $order = null;
+        if ($paymentId !== '' && Schema::hasColumn('orders', 'neoleap_payment_id')) {
+            $order = Order::query()->where('neoleap_payment_id', $paymentId)->latest('id')->first();
+        }
+        if (! $order && $trackId !== '' && Schema::hasColumn('orders', 'neoleap_track_id')) {
+            $order = Order::query()->where('neoleap_track_id', $trackId)->latest('id')->first();
+        }
+        if (! $order) {
+            return null;
+        }
+
+        $track = $trackId !== '' ? $trackId : (string) ($order->neoleap_track_id ?? '');
+        $pay = $paymentId !== '' ? $paymentId : (string) ($order->neoleap_payment_id ?? '');
+        if ($track === '') {
+            return null;
+        }
+
+        try {
+            $inquiry = app(NeoLeapService::class)->inquire(
+                $track,
+                $pay !== '' ? $pay : null,
+                null,
+                (float) $order->amount,
+                $this->chargeCurrencyForOrder($order),
+            );
+        } catch (Throwable $e) {
+            Log::warning('NeoLeap inquiry recovery failed', [
+                'order_id' => $order->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        $result = strtoupper(trim((string) (
+            $inquiry['result']
+            ?? $inquiry['Result']
+            ?? data_get($inquiry, '0.result')
+            ?? ''
+        )));
+        if ($result === '') {
+            return null;
+        }
+
+        $amtRaw = $inquiry['amt'] ?? $inquiry['amount'] ?? data_get($inquiry, '0.amt');
+
+        Log::info('NeoLeap recovered callback via inquiry', [
+            'order_id' => $order->id,
+            'result' => $result,
+            'payment_id' => $pay,
+            'track_id' => $track,
+        ]);
+
+        return [
+            'success' => in_array($result, ['CAPTURED', 'SUCCESS', 'APPROVED'], true),
+            'result' => $result,
+            'track_id' => $track,
+            'payment_id' => $pay !== '' ? $pay : null,
+            'auth' => isset($inquiry['auth']) ? (string) $inquiry['auth'] : null,
+            'ref' => isset($inquiry['ref']) ? (string) $inquiry['ref'] : (isset($inquiry['tranid']) ? (string) $inquiry['tranid'] : null),
+            'amt' => is_numeric($amtRaw) ? round((float) $amtRaw, 2) : (float) $order->amount,
+            // نستخدم عملة الطلب (SAR) لا الرمز الرقمي من البوابة (682) لتفادي رفض المطابقة
+            'currency' => $this->chargeCurrencyForOrder($order),
+            'raw' => is_array($inquiry) ? $inquiry : ['result' => $result],
+        ];
+    }
+
+    private function restoreBuyerSession(Request $request, Order $order): void
+    {
+        if (! $order->user_id) {
+            return;
+        }
+
+        if (! Auth::check() || (int) Auth::id() !== (int) $order->user_id) {
             Auth::loginUsingId((int) $order->user_id);
             $request->session()->regenerate();
         }
 
-        return redirect()->to($this->successUrl($order->fresh()))
-            ->with('success', 'تم الدفع عبر NeoLeap بنجاح وتم تفعيل الطلب.');
+        $user = Auth::user();
+        if ($user) {
+            StudentExclusiveSession::claim($user, $request->session()->getId());
+        }
     }
 
     /**
@@ -368,9 +487,11 @@ class NeoLeapCheckoutController extends Controller
         string $trackId,
         ?string $paymentId,
         ?string $transId,
+        ?float $amount = null,
+        ?string $currency = null,
     ): void {
         try {
-            $inquiry = $neoleap->inquire($trackId, $paymentId, $transId);
+            $inquiry = $neoleap->inquire($trackId, $paymentId, $transId, $amount, $currency);
         } catch (Throwable $e) {
             Log::warning('NeoLeap inquire skipped after network/parse error', [
                 'track_id' => $trackId,

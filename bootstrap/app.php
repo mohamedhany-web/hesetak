@@ -89,6 +89,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'api/n8n/*',
             'api/live-recordings/register',
+            // NeoLeap/ARB hosted checkout posts encrypted trandata cross-site (no CSRF cookie).
+            'checkout/neoleap/return',
+            'checkout/neoleap/error',
         ]);
         
         // جذر الروابط (مجلد فرعي على XAMPP) — قبل أي middleware يولّد روابط
