@@ -67,14 +67,18 @@ class SyncMixedBookingPackagesCommand extends Command
             ->all();
 
         $toAttach = array_values(array_diff($sourceIds, $existing));
+        $hasTimestamps = Schema::hasColumn('service_package_subjects', 'created_at');
         $now = now();
         foreach ($toAttach as $subjectId) {
-            DB::table('service_package_subjects')->insert([
+            $row = [
                 'service_package_id' => $target->id,
                 'academic_subject_id' => $subjectId,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            ];
+            if ($hasTimestamps) {
+                $row['created_at'] = $now;
+                $row['updated_at'] = $now;
+            }
+            DB::table('service_package_subjects')->insert($row);
         }
 
         $target->refresh();
