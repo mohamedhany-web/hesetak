@@ -11,6 +11,7 @@ return [
     'by_resource' => [
         'about' => ['manage.about-page'],
         'homepage-cms' => ['manage.about-page'],
+        'legal-pages' => ['manage.legal-pages', 'manage.about-page'],
         'academic-subjects' => ['manage.courses', 'manage.academic-subjects', 'manage.academic-years'],
         'academic-supervision' => ['academic_supervision.manage'],
         'academic-years' => ['manage.courses', 'manage.academic-years', 'manage.academic-subjects'],

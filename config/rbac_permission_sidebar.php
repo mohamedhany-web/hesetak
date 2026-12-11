@@ -195,6 +195,11 @@ return [
             'icon' => 'fas fa-home',
             'route_patterns' => ['admin.homepage-cms.*', 'admin.about.*'],
         ],
+        'manage.legal-pages' => [
+            'route' => 'admin.legal-pages.index',
+            'icon' => 'fas fa-file-contract',
+            'route_patterns' => ['admin.legal-pages.*'],
+        ],
         'manage.faq' => [
             'route' => 'admin.faq.index',
             'icon' => 'fas fa-question-circle',

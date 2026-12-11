@@ -62,6 +62,7 @@ class PermissionsSeeder extends Seeder
 
             // إدارة الصفحات الخارجية
             ['name' => 'manage.about-page', 'display_name' => 'إدارة صفحة «من نحن»', 'description' => 'تعديل محتوى صفحة من نحن (الإدارة العليا) من لوحة الأدمن', 'group' => 'إدارة الصفحات الخارجية'],
+            ['name' => 'manage.legal-pages', 'display_name' => 'إدارة الشروط والسياسات', 'description' => 'تعديل صفحات الشروط والخصوصية والاسترداد من لوحة الأدمن', 'group' => 'إدارة الصفحات الخارجية'],
             ['name' => 'manage.faq', 'display_name' => 'إدارة الأسئلة الشائعة', 'description' => 'إدارة الأسئلة الشائعة', 'group' => 'إدارة الصفحات الخارجية'],
             ['name' => 'manage.contact-messages', 'display_name' => 'إدارة رسائل التواصل', 'description' => 'إدارة رسائل التواصل', 'group' => 'إدارة الصفحات الخارجية'],
                     ['name' => 'manage.free-trial-bookings', 'display_name' => 'إدارة الحجوزات المجانية', 'description' => 'طلبات وتنسيق الحصص المجانية (جدول المعلم أو توصيف يدوي) بدون نوافذ أسبوع عامة', 'group' => 'إدارة الصفحات الخارجية'],

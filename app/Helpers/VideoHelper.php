@@ -49,6 +49,12 @@ class VideoHelper
             return 'https://player.vimeo.com/video/'.$m[1].'?title=0&byline=0&portrait=0&dnt=1';
         }
 
+        // Google Drive — ملف مشاركة / معاينة
+        if (preg_match('#drive\.google\.com/file/d/([a-zA-Z0-9_-]+)#', $url, $m)
+            || preg_match('#drive\.google\.com/open\?id=([a-zA-Z0-9_-]+)#', $url, $m)) {
+            return 'https://drive.google.com/file/d/'.$m[1].'/preview';
+        }
+
         return null;
     }
 

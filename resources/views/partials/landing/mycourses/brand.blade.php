@@ -1,8 +1,11 @@
 @php
     $brandHref = $brandHref ?? route('home');
     $brandId = $brandId ?? null;
-    $brandMarkUrl = \App\Services\AdminPanelBranding::logoPublicUrl()
-        ?: public_img_url('brand/hesetak-mark.png');
+    // صفحات المصادقة العامة تستخدم شعار حصتك الثابت (لا شعار لوحة الأدمن القديم).
+    $forceDefaultMark = ! empty($brandForceDefaultMark);
+    $brandMarkUrl = $forceDefaultMark
+        ? public_img_url('brand/hesetak-mark.png')
+        : (\App\Services\AdminPanelBranding::logoPublicUrl() ?: public_img_url('brand/hesetak-mark.png'));
     $brandFallback = \App\Services\AdminPanelBranding::inlineFallbackDataUri();
 @endphp
 <a href="{{ $brandHref }}" class="mc-brand"@if($brandId) id="{{ $brandId }}"@endif>

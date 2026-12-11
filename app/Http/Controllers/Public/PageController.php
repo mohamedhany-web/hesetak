@@ -108,6 +108,7 @@ class PageController extends Controller
             'pageTitle' => __('public.terms_page_title').' — '.__('landing.nav.brand'),
             'pageDescription' => __('public.legal_terms_meta', ['brand' => __('landing.nav.brand')]),
             'mcActive' => '',
+            'legal' => \App\Services\PublicLegalPageSettings::payload('terms'),
         ]);
     }
 
@@ -117,6 +118,7 @@ class PageController extends Controller
             'pageTitle' => __('public.privacy_page_title').' — '.__('landing.nav.brand'),
             'pageDescription' => __('public.legal_privacy_meta', ['brand' => __('landing.nav.brand')]),
             'mcActive' => '',
+            'legal' => \App\Services\PublicLegalPageSettings::payload('privacy'),
         ]);
     }
 
@@ -213,6 +215,7 @@ class PageController extends Controller
             'pageTitle' => __('public.refund_page_title').' — '.__('landing.nav.brand'),
             'pageDescription' => __('public.refund_page_title'),
             'mcActive' => '',
+            'legal' => \App\Services\PublicLegalPageSettings::payload('refund'),
         ]);
     }
 

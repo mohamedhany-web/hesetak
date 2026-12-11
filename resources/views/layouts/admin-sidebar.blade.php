@@ -261,12 +261,14 @@
                     || $u->hasPermission('manage.site-testimonials')
                     || $u->hasPermission('manage.system-settings')
                     || $u->hasPermission('manage.about-page')
+                    || $u->hasPermission('manage.legal-pages')
                     || $u->hasPermission('manage.faq');
                 $siteGroupOpen = request()->routeIs('admin.site-services.*')
                     || request()->routeIs('admin.site-testimonials.*')
                     || request()->routeIs('admin.system-settings.*')
                     || request()->routeIs('admin.about.*')
                     || request()->routeIs('admin.homepage-cms.*')
+                    || request()->routeIs('admin.legal-pages.*')
                     || request()->routeIs('admin.faq.*');
             @endphp
             @if($showSiteGroup)
@@ -289,6 +291,9 @@
                     @if($isFull || $u->hasPermission('manage.about-page'))
                     <li><a href="{{ route('admin.homepage-cms.edit') }}" class="sidebar-sub-link {{ request()->routeIs('admin.homepage-cms.*') ? 'active' : '' }}"><i class="fas fa-home"></i><span>الصفحة الرئيسية</span></a></li>
                     <li><a href="{{ route('admin.about.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.about.*') ? 'active' : '' }}"><i class="fas fa-info-circle"></i><span>من نحن</span></a></li>
+                    @endif
+                    @if(($isFull || $u->hasPermission('manage.legal-pages') || $u->hasPermission('manage.about-page')) && Route::has('admin.legal-pages.index'))
+                    <li><a href="{{ route('admin.legal-pages.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.legal-pages.*') ? 'active' : '' }}"><i class="fas fa-file-contract"></i><span>الشروط والسياسات</span></a></li>
                     @endif
                     @if(($isFull || $u->hasPermission('manage.faq')) && Route::has('admin.faq.index'))
                     <li><a href="{{ route('admin.faq.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.faq.*') ? 'active' : '' }}"><i class="fas fa-question-circle"></i><span>الأسئلة الشائعة</span></a></li>

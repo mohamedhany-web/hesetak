@@ -728,10 +728,12 @@ Route::middleware(['guest', 'guest-only'])->group(function () {
     Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'redirect'])
         ->middleware('throttle:20,1')
         ->name('auth.google.redirect');
-    Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'callback'])
-        ->middleware('throttle:30,1')
-        ->name('auth.google.callback');
 });
+
+// Callback خارج guest-only حتى لا تُفقد جلسة OAuth state خلف البروكسي
+Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleAuthController::class, 'callback'])
+    ->middleware(['guest', 'throttle:30,1'])
+    ->name('auth.google.callback');
 
 // تسجيل الخروج - يجب أن يكون المستخدم مسجل دخول
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])
@@ -1654,6 +1656,8 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
         Route::get('about', [\App\Http\Controllers\Admin\AboutPageController::class, 'index'])->name('about.index');
         Route::put('about', [\App\Http\Controllers\Admin\AboutPageController::class, 'update'])->name('about.update');
         Route::get('about/view', [\App\Http\Controllers\Admin\AboutPageController::class, 'viewPublic'])->name('about.view-public');
+        Route::get('legal-pages', [\App\Http\Controllers\Admin\LegalPagesController::class, 'index'])->name('legal-pages.index');
+        Route::put('legal-pages', [\App\Http\Controllers\Admin\LegalPagesController::class, 'update'])->name('legal-pages.update');
 
         Route::get('homepage-cms', [\App\Http\Controllers\Admin\HomepageCmsController::class, 'edit'])->name('homepage-cms.edit');
         Route::put('homepage-cms', [\App\Http\Controllers\Admin\HomepageCmsController::class, 'update'])->name('homepage-cms.update');

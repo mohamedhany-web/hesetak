@@ -29,7 +29,7 @@
   <div class="mc-auth-shell">
     <header class="mc-auth-rail">
       <div class="mc-auth-rail__inner">
-        @include('partials.landing.mycourses.brand')
+        @include('partials.landing.mycourses.brand', ['brandForceDefaultMark' => true])
         <div class="mc-auth-rail__meta">
           <div class="mc-lang" role="group" aria-label="{{ __('landing.nav.language') }}">
             <a href="{{ $langSwitch('ar') }}" class="{{ $isRtl ? 'is-on' : '' }}" hreflang="ar">{{ __('landing.nav.lang_ar') }}</a>

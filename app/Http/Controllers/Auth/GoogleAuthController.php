@@ -7,9 +7,11 @@ use App\Models\User;
 use App\Support\StudentExclusiveSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Laravel\Socialite\Two\InvalidStateException;
 
 class GoogleAuthController extends Controller
 {
@@ -23,10 +25,7 @@ class GoogleAuthController extends Controller
                 ->withErrors(['email' => __('auth.google_signin_not_configured')]);
         }
 
-        return app(SocialiteFactory::class)
-            ->driver('google')
-            ->scopes(['openid', 'profile', 'email'])
-            ->redirect();
+        return $this->googleDriver()->redirect();
     }
 
     /**
@@ -35,9 +34,20 @@ class GoogleAuthController extends Controller
     public function callback()
     {
         try {
-            $googleUser = app(SocialiteFactory::class)->driver('google')->user();
-        } catch (\Exception $e) {
-            \Log::warning('Google OAuth error', ['message' => $e->getMessage()]);
+            try {
+                $googleUser = $this->googleDriver()->user();
+            } catch (InvalidStateException $stateError) {
+                // خلف بروكسي Hostinger أحياناً تُفقد جلسة state — نكمل بدون state بعد فشل واحد.
+                Log::warning('Google OAuth invalid state; retrying stateless', [
+                    'message' => $stateError->getMessage(),
+                ]);
+                $googleUser = $this->googleDriver()->stateless()->user();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Google OAuth error', [
+                'message' => $e->getMessage() !== '' ? $e->getMessage() : class_basename($e),
+                'exception' => class_basename($e),
+            ]);
 
             return redirect()->route('login')
                 ->withErrors(['email' => __('auth.google_signin_failed')]);
@@ -47,13 +57,15 @@ class GoogleAuthController extends Controller
         $googleId = $googleUser->getId();
         $name = $googleUser->getName() ?: ($googleUser->getNickname() ?: explode('@', (string) $email)[0]);
 
-        if (empty($email)) {
+        if (empty($email) || empty($googleId)) {
             return redirect()->route('login')
                 ->withErrors(['email' => __('auth.google_signin_failed')]);
         }
 
-        $user = User::where('google_id', $googleId)->first();
-
+        $user = null;
+        if (Schema::hasColumn('users', 'google_id')) {
+            $user = User::where('google_id', $googleId)->first();
+        }
         if (! $user) {
             $user = User::whereRaw('LOWER(email) = ?', [strtolower($email)])->first();
         }
@@ -63,17 +75,19 @@ class GoogleAuthController extends Controller
                 'name' => $name,
                 'email' => $email,
                 'password' => Hash::make(Str::random(64)),
-                'google_id' => $googleId,
                 'role' => 'student',
                 'is_active' => true,
             ];
+            if (Schema::hasColumn('users', 'google_id')) {
+                $payload['google_id'] = $googleId;
+            }
             if (Schema::hasColumn('users', 'email_verified_at')) {
                 $payload['email_verified_at'] = now();
             }
             $user = User::create($payload);
         } else {
             $updates = [];
-            if (empty($user->google_id)) {
+            if (Schema::hasColumn('users', 'google_id') && empty($user->google_id)) {
                 $updates['google_id'] = $googleId;
             }
             if (Schema::hasColumn('users', 'email_verified_at') && empty($user->email_verified_at)) {
@@ -119,5 +133,18 @@ class GoogleAuthController extends Controller
         }
 
         return redirect()->intended(route('dashboard'));
+    }
+
+    private function googleDriver()
+    {
+        $redirect = (string) config('services.google.redirect');
+        $driver = app(SocialiteFactory::class)->driver('google')
+            ->scopes(['openid', 'profile', 'email']);
+
+        if ($redirect !== '') {
+            $driver->redirectUrl($redirect);
+        }
+
+        return $driver;
     }
 }

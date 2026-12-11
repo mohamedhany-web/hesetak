@@ -340,7 +340,7 @@ class InstructorController extends Controller
 
         $weeklyCalendar = $this->buildWeeklyCalendar($weeklyRules);
 
-        $introVideoUrl = trim((string) ($instructor->portfolio_intro_video_url ?? ''));
+        $introVideoUrl = trim((string) (\App\Support\InstructorIntroVideo::resolveForUser($instructor) ?? ''));
         $introEmbedUrl = VideoHelper::getEmbedUrl($introVideoUrl);
         $introDirectVideo = VideoHelper::getDirectVideoUrl($introVideoUrl);
 
