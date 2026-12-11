@@ -421,12 +421,14 @@
                     </li>
                     @endif
 
-                    @if($isFull && Route::has('admin.private-courses.threads'))
+                    @if(($isFull || $u->hasPermission('view.private-lesson-messages') || $u->hasPermission('manage.courses') || $u->hasPermission('manage.tutoring-groups') || $u->hasPermission('manage.students-accounts')) && Route::has('admin.private-courses.threads'))
                     <li>
                         <a href="{{ route('admin.private-courses.threads') }}" class="sidebar-sub-link {{ request()->routeIs('admin.private-courses.threads*') ? 'active' : '' }}">
-                            <i class="fas fa-comments"></i><span>رسائل بريفيت</span>
+                            <i class="fas fa-comments"></i><span>رسائل الطالب والمعلم</span>
                         </a>
                     </li>
+                    @endif
+                    @if($isFull && Route::has('admin.private-courses.receptions'))
                     <li>
                         <a href="{{ route('admin.private-courses.receptions') }}" class="sidebar-sub-link {{ request()->routeIs('admin.private-courses.receptions*') ? 'active' : '' }}">
                             <i class="fas fa-handshake"></i><span>استقبال الطلاب</span>
@@ -957,10 +959,10 @@
 
             @endif
 
-            @if($isFull || $u->hasPermission('manage.users') || $u->hasPermission('manage.tasks') || $u->hasPermission('manage.leaves') || $u->hasPermission('manage.instructor-requests') || $u->hasPermission('manage.employee-agreements') || $u->hasPermission('academic_supervision.manage'))
+            @if($isFull || $u->hasPermission('manage.users') || $u->hasPermission('manage.tasks') || $u->hasPermission('manage.employee-tasks') || $u->hasPermission('manage.leaves') || $u->hasPermission('manage.instructor-requests') || $u->hasPermission('manage.employee-agreements') || $u->hasPermission('academic_supervision.manage') || $u->hasPermission('view.instructor-payout-details'))
             <li class="sidebar-section-label">الفريق</li>
             {{-- إدارة الموظفين --}}
-            @php $employeesOpen = request()->routeIs('admin.employees.*') || request()->routeIs('admin.employee-jobs.*') || request()->routeIs('admin.employee-tasks.*') || request()->routeIs('admin.leaves.*') || request()->routeIs('admin.tasks.*') || request()->routeIs('admin.instructor-requests.*') || request()->routeIs('admin.academic-supervision.*'); @endphp
+            @php $employeesOpen = request()->routeIs('admin.employees.*') || request()->routeIs('admin.employee-jobs.*') || request()->routeIs('admin.employee-tasks.*') || request()->routeIs('admin.leaves.*') || request()->routeIs('admin.tasks.*') || request()->routeIs('admin.instructor-requests.*') || request()->routeIs('admin.academic-supervision.*') || request()->routeIs('admin.instructor-payouts.*'); @endphp
             <li x-data="{ open: {{ $employeesOpen ? 'true' : 'false' }} }">
                 <button type="button" @click="open = !open" class="sidebar-group-btn">
                     <span class="flex items-center gap-3"><i class="fas fa-users-cog"></i><span>الموظفون والمدربون</span></span>
@@ -970,11 +972,20 @@
                     @if($isFull || $u->hasPermission('manage.users'))
                     <li><a href="{{ route('admin.employees.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.employees.*') ? 'active' : '' }}"><i class="fas fa-user-tie"></i><span>{{ __('admin.employees') }}</span></a></li>
                     <li><a href="{{ route('admin.employee-jobs.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.employee-jobs.*') ? 'active' : '' }}"><i class="fas fa-briefcase"></i><span>{{ __('admin.jobs') }}</span></a></li>
+                    @endif
+                    @if(($isFull || $u->hasPermission('manage.employee-tasks') || $u->hasPermission('manage.users')) && Route::has('admin.employee-tasks.index'))
                     <li>
                         <a href="{{ route('admin.employee-tasks.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.employee-tasks.*') ? 'active' : '' }}">
                             <i class="fas fa-tasks"></i><span>{{ __('admin.employee_tasks') }}</span>
                             @php try { $pendingTasks = \App\Models\EmployeeTask::where('status', 'pending')->count(); } catch (\Exception $e) { $pendingTasks = 0; } @endphp
                             @if($pendingTasks > 0)<span class="sidebar-badge bg-amber-400 text-amber-900">{{ $pendingTasks }}</span>@endif
+                        </a>
+                    </li>
+                    @endif
+                    @if(($isFull || $u->hasPermission('view.instructor-payout-details')) && Route::has('admin.instructor-payouts.index'))
+                    <li>
+                        <a href="{{ route('admin.instructor-payouts.index') }}" class="sidebar-sub-link {{ request()->routeIs('admin.instructor-payouts.*') ? 'active' : '' }}">
+                            <i class="fas fa-university"></i><span>الحسابات البنكية للمعلمين</span>
                         </a>
                     </li>
                     @endif

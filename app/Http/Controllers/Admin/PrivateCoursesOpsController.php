@@ -12,15 +12,44 @@ use Illuminate\View\View;
 
 class PrivateCoursesOpsController extends Controller
 {
-    public function threads(): View
+    public function __construct()
     {
-        $threads = PrivateLessonThread::query()
-            ->where('admin_visible', true)
-            ->with(['student:id,name', 'instructor:id,name'])
-            ->orderByDesc('last_message_at')
-            ->paginate(30);
+        $this->middleware(function ($request, $next) {
+            $user = $request->user();
+            $ok = $user
+                && (
+                    (method_exists($user, 'isAdmin') && $user->isAdmin())
+                    || $user->hasPermission('view.private-lesson-messages')
+                    || $user->hasPermission('manage.courses')
+                    || $user->hasPermission('manage.tutoring-groups')
+                    || $user->hasPermission('manage.students-accounts')
+                );
+            abort_unless($ok, 403);
 
-        return view('admin.private-courses.threads', compact('threads'));
+            return $next($request);
+        });
+    }
+
+    public function threads(Request $request): View
+    {
+        $search = trim((string) $request->input('search', ''));
+        $canSeeAll = $request->user()?->hasPermission('view.private-lesson-messages')
+            || (method_exists($request->user(), 'isAdmin') && $request->user()->isAdmin());
+
+        $threads = PrivateLessonThread::query()
+            ->when(! $canSeeAll, fn ($q) => $q->where('admin_visible', true))
+            ->with(['student:id,name', 'instructor:id,name'])
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($inner) use ($search) {
+                    $inner->whereHas('student', fn ($s) => $s->where('name', 'like', '%'.$search.'%'))
+                        ->orWhereHas('instructor', fn ($s) => $s->where('name', 'like', '%'.$search.'%'));
+                });
+            })
+            ->orderByDesc('last_message_at')
+            ->paginate(30)
+            ->withQueryString();
+
+        return view('admin.private-courses.threads', compact('threads', 'search'));
     }
 
     public function showThread(PrivateLessonThread $thread): View

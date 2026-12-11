@@ -40,7 +40,24 @@ class PackageGiftService
         $yearId = isset($giftInput['academic_year_id']) ? (int) $giftInput['academic_year_id'] : null;
         $subjectId = isset($giftInput['academic_subject_id']) ? (int) $giftInput['academic_subject_id'] : null;
         $track = $this->rates->normalizeCurriculumType($giftInput['curriculum_type'] ?? null) ?: 'saudi';
-        $quote = $this->rates->quotePackage($package, $yearId, $track);
+        $sessions = max(1, (int) $package->units_count);
+        $selection = app(PricingStorefrontCatalog::class)->quoteForSelection(
+            $package,
+            $sessions,
+            $yearId,
+            $subjectId > 0 ? $subjectId : null,
+            $track,
+            false,
+        );
+        $quote = [
+            'unit' => (float) $selection['unit'],
+            'total' => (float) $selection['total'],
+            'currency' => (string) ($package->currencyCode() ?: platform_currency()),
+            'source' => ServiceSessionRateService::SOURCE_SELECTION,
+            'curriculum_type' => $track,
+            'academic_year_id' => $yearId,
+            'units' => $sessions,
+        ];
 
         $order = StudentEntitlementService::createOrder($buyer, $package, $paymentMethod, null, [
             'academic_year_id' => $yearId,

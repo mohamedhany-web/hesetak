@@ -578,38 +578,16 @@ class PackageBookingController extends Controller
     private function subjectsForSelection(ServicePackage $package, ?int $yearId, string $curriculum, bool $userFiltered)
     {
         if ($package->isMixedPackage()) {
-            $allPackage = $this->packageSubjectsFor($package, null, '');
-            if (! $yearId && $curriculum === '') {
-                return $allPackage;
+            // بعد اختيار المرحلة/المنهج: اعرض كتالوج تلك المرحلة كاملاً (حد الاختيار من max_subjects)،
+            // حتى لا تبقى مادة واحدة فقط بسبب تقاطع أسماء مواد الباقة مع الكتالوج.
+            if ($yearId || $curriculum !== '') {
+                $catalog = $this->catalogSubjectsFor($yearId, $curriculum);
+                if ($catalog->isNotEmpty()) {
+                    return $catalog;
+                }
             }
 
-            $filtered = $this->packageSubjectsFor($package, $yearId, $curriculum);
-            if ($filtered->isNotEmpty()) {
-                return $filtered;
-            }
-
-            // مواد الباقة غير مربوطة بالمرحلة/المنهج: اعرض كتالوج المرحلة المختارة،
-            // مع تفضيل التقاطع بالاسم مع مواد الباقة إن وُجدت.
-            $catalog = $this->catalogSubjectsFor($yearId, $curriculum);
-            if ($allPackage->isEmpty()) {
-                return $catalog;
-            }
-
-            $packageIds = $allPackage->pluck('id')->all();
-            $byId = $catalog->whereIn('id', $packageIds)->values();
-            if ($byId->isNotEmpty()) {
-                return $byId;
-            }
-
-            $packageNames = $allPackage
-                ->map(fn ($s) => mb_strtolower(trim((string) $s->name)))
-                ->filter()
-                ->values();
-            $byName = $catalog->filter(function ($subject) use ($packageNames) {
-                return $packageNames->contains(mb_strtolower(trim((string) $subject->name)));
-            })->values();
-
-            return $byName->isNotEmpty() ? $byName : $catalog;
+            return $this->packageSubjectsFor($package, null, '');
         }
 
         // باقة فردية: بعد اختيار المرحلة/المنهج اعرض مواد الكتالوج المطابقة فقط (لا قائمة «مواد الباقة» العريضة).

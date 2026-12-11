@@ -1,11 +1,18 @@
 @extends('layouts.admin')
 
-@section('title', 'رسائل كورسات بريفيت')
-@section('page_title', 'رسائل كورسات بريفيت')
+@section('title', 'رسائل الطالب والمعلم')
+@section('page_title', 'رسائل الطالب والمعلم')
 
 @section('content')
 <div class="space-y-4">
-    <p class="text-sm text-muted">محادثات الطلاب مع المعلمين — مرئية للإدارة.</p>
+    <p class="text-sm text-muted">محادثات الدروس الخاصة بين الطالب والمعلم — للقراءة والمتابعة من الإدارة.</p>
+    <form method="get" class="flex flex-wrap gap-2 items-end rounded-2xl border border-line bg-surface p-4 shadow-soft">
+        <label class="text-sm grow">
+            <span class="block text-xs text-muted mb-1">بحث بالطالب أو المعلم</span>
+            <input type="search" name="search" value="{{ $search ?? '' }}" class="w-full rounded-xl border border-line px-3 py-2 text-sm" placeholder="اسم…">
+        </label>
+        <button class="rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white">بحث</button>
+    </form>
     <div class="rounded-2xl border border-line bg-surface shadow-soft overflow-hidden">
         <table class="w-full text-sm">
             <thead class="bg-[#F4F7FC] text-muted text-xs">

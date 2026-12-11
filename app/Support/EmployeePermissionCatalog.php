@@ -135,7 +135,7 @@ class EmployeePermissionCatalog
             'supervision_desk' => ['view.statistics', 'view.reports'],
             'academic_supervision_desk' => ['academic_supervision.manage'],
             'admin_panel' => ['view.dashboard', 'admin.access'],
-            'tasks' => ['manage.tasks', 'view.tasks'],
+            'tasks' => ['manage.tasks', 'manage.employee-tasks', 'view.tasks'],
             'leaves' => ['manage.leaves'],
             'calendar' => ['view.calendar', 'manage.leaves'],
             'reports' => ['view.reports', 'view.statistics'],

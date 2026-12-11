@@ -57,6 +57,8 @@ class PermissionsSeeder extends Seeder
             ['name' => 'manage.attendance', 'display_name' => 'إدارة الحضور (لوحة الأدمن)', 'description' => 'عرض وإدارة الحضور والربط مع Teams من لوحة التحكم', 'group' => 'إدارة المحتوى'],
             ['name' => 'manage.tutoring-groups', 'display_name' => 'إدارة المجموعات الفردية والجماعية', 'description' => 'إنشاء مجموعات الحجز (فردي/جماعي) وجداول عمل المدربين والحجوزات — منفصل عن الكورسات', 'group' => 'إدارة المحتوى'],
             ['name' => 'manage.session-reports', 'display_name' => 'تقارير الحصص (كتابة وعرض)', 'description' => 'عرض وكتابة تقارير حصص 1:1 التي يراها الطالب (نفس نموذج المعلم) من لوحة الإدارة', 'group' => 'التحكم بالطلاب'],
+            ['name' => 'view.private-lesson-messages', 'display_name' => 'عرض رسائل الطالب والمعلم', 'description' => 'عرض محادثات الدروس الخاصة بين الطالب والمعلم من لوحة الإدارة', 'group' => 'الرسائل والتقارير'],
+            ['name' => 'view.instructor-payout-details', 'display_name' => 'عرض الحسابات البنكية للمعلمين', 'description' => 'عرض بيانات حساب التحويل البنكي التي يملأها المعلم لاستلام المستحقات', 'group' => 'المالية التفصيلية'],
 
             // إدارة الصفحات الخارجية
             ['name' => 'manage.about-page', 'display_name' => 'إدارة صفحة «من نحن»', 'description' => 'تعديل محتوى صفحة من نحن (الإدارة العليا) من لوحة الأدمن', 'group' => 'إدارة الصفحات الخارجية'],
@@ -68,8 +70,9 @@ class PermissionsSeeder extends Seeder
             ['name' => 'manage.system-settings', 'display_name' => 'إعدادات النظام (الفوتر والتواصل)', 'description' => 'تعديل بيانات الفوتر والهاتف وروابط السوشيال في الواجهة العامة', 'group' => 'إدارة الصفحات الخارجية'],
 
             // المهام
-            ['name' => 'manage.tasks', 'display_name' => 'إدارة المهام', 'description' => 'إدارة المهام', 'group' => 'المهام'],
-            ['name' => 'view.tasks', 'display_name' => 'عرض المهام', 'description' => 'عرض المهام المخصصة', 'group' => 'المهام'],
+            ['name' => 'manage.tasks', 'display_name' => 'إدارة مهام المعلمين', 'description' => 'إدارة مهام المدربين/المعلمين فقط (بدون مهام الموظفين)', 'group' => 'المهام'],
+            ['name' => 'manage.employee-tasks', 'display_name' => 'إدارة مهام الموظفين', 'description' => 'إدارة مهام الموظفين بشكل مستقل عن مهام المعلمين', 'group' => 'المهام'],
+            ['name' => 'view.tasks', 'display_name' => 'عرض المهام', 'description' => 'عرض المهام المخصصة للموظف في بوابته', 'group' => 'المهام'],
 
             // المحافظ الذكية
             ['name' => 'view.wallets', 'display_name' => 'عرض المحافظ', 'description' => 'عرض المحافظ الذكية', 'group' => 'المحافظ الذكية'],
@@ -162,6 +165,24 @@ class PermissionsSeeder extends Seeder
                 ['name' => $permission['name']],
                 $permission
             );
+        }
+
+        // فصل مهام الموظفين: من كان يملك manage.tasks سابقاً يحصل أيضاً على manage.employee-tasks دون سحب صلاحية مهام المعلمين.
+        $instructorTasks = Permission::query()->where('name', 'manage.tasks')->first();
+        $employeeTasks = Permission::query()->where('name', 'manage.employee-tasks')->first();
+        if ($instructorTasks && $employeeTasks) {
+            foreach ($instructorTasks->roles as $role) {
+                $role->permissions()->syncWithoutDetaching([$employeeTasks->id]);
+            }
+            $userIds = \Illuminate\Support\Facades\DB::table('user_permissions')
+                ->where('permission_id', $instructorTasks->id)
+                ->pluck('user_id');
+            foreach ($userIds as $userId) {
+                \Illuminate\Support\Facades\DB::table('user_permissions')->updateOrInsert(
+                    ['user_id' => $userId, 'permission_id' => $employeeTasks->id],
+                    ['user_id' => $userId, 'permission_id' => $employeeTasks->id]
+                );
+            }
         }
 
         $this->command->info('تم إنشاء ' . count($permissions) . ' صلاحية بنجاح!');

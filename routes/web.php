@@ -1888,6 +1888,8 @@ Route::middleware(['auth', 'prevent-concurrent'])->group(function () {
             Route::get('/supervisors/{supervisor}/meetings/{meeting}/observe', [\App\Http\Controllers\Admin\AcademicSupervisionController::class, 'observeMeeting'])->name('supervisors.meetings.observe');
         });
         Route::resource('employee-tasks', \App\Http\Controllers\Admin\EmployeeTaskController::class);
+        Route::get('/instructor-payouts', [\App\Http\Controllers\Admin\InstructorPayoutController::class, 'index'])->name('instructor-payouts.index');
+        Route::get('/instructor-payouts/{instructorPayout}', [\App\Http\Controllers\Admin\InstructorPayoutController::class, 'show'])->name('instructor-payouts.show');
 
         // إدارة الإجازات
         Route::get('/leaves', [\App\Http\Controllers\Admin\AdminLeaveController::class, 'index'])->name('leaves.index');

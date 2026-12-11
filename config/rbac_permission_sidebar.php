@@ -225,15 +225,35 @@ return [
             'icon' => 'fas fa-sliders-h',
             'route_patterns' => ['admin.system-settings.*'],
         ],
-        'manage.tasks' => [
+        'manage.employee-tasks' => [
             'route' => 'admin.employee-tasks.index',
             'icon' => 'fas fa-list-check',
             'route_patterns' => ['admin.employee-tasks.*'],
+        ],
+        'manage.tasks' => [
+            'route' => 'admin.tasks.index',
+            'icon' => 'fas fa-chalkboard-teacher',
+            'route_patterns' => ['admin.tasks.*'],
         ],
         'view.tasks' => [
             'route' => 'employee.tasks.index',
             'icon' => 'fas fa-list',
             'route_patterns' => ['employee.tasks.*'],
+        ],
+        'manage.session-reports' => [
+            'route' => 'admin.session-reports.index',
+            'icon' => 'fas fa-clipboard-list',
+            'route_patterns' => ['admin.session-reports.*', 'admin.one-to-one-report-queue.*'],
+        ],
+        'view.private-lesson-messages' => [
+            'route' => 'admin.private-courses.threads',
+            'icon' => 'fas fa-comments',
+            'route_patterns' => ['admin.private-courses.threads*'],
+        ],
+        'view.instructor-payout-details' => [
+            'route' => 'admin.instructor-payouts.index',
+            'icon' => 'fas fa-university',
+            'route_patterns' => ['admin.instructor-payouts.*'],
         ],
         'manage.messages' => [
             'route' => 'admin.messages.index',

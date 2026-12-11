@@ -16,6 +16,22 @@ use Illuminate\Validation\ValidationException;
 
 class EmployeeTaskController extends Controller
 {
+    public function __construct()
+    {
+        $this->middleware(function ($request, $next) {
+            $user = $request->user();
+            $ok = $user
+                && (
+                    (method_exists($user, 'isAdmin') && $user->isAdmin())
+                    || $user->hasPermission('manage.employee-tasks')
+                    || $user->hasPermission('manage.users')
+                );
+            abort_unless($ok, 403);
+
+            return $next($request);
+        });
+    }
+
     /**
      * عرض قائمة المهام
      */

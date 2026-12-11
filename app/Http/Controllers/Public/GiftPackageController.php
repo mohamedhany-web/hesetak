@@ -11,6 +11,7 @@ use App\Services\FawaterakService;
 use App\Services\PackageCatalogFilterService;
 use App\Services\PackageGiftService;
 use App\Services\PaymentGatewaySettings;
+use App\Services\PricingStorefrontCatalog;
 use App\Services\ServiceSessionRateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,8 +22,12 @@ use Illuminate\View\View;
 
 class GiftPackageController extends Controller
 {
-    public function show(Request $request, PackageCatalogFilterService $catalog, ServiceSessionRateService $rates): View
-    {
+    public function show(
+        Request $request,
+        PackageCatalogFilterService $catalog,
+        ServiceSessionRateService $rates,
+        PricingStorefrontCatalog $storefront,
+    ): View {
         $packageId = $request->integer('package') ?: null;
         $catalogData = $catalog->catalog(
             yearId: $request->filled('year') ? $request->integer('year') : null,
@@ -44,24 +49,48 @@ class GiftPackageController extends Controller
             $selectedPackage = $catalogData['packages']->first()['model'] ?? ServicePackage::query()->storefront()->ordered()->first();
         }
 
+        $quoteGift = function (ServicePackage $package) use ($rates, $storefront, $catalogData): array {
+            $year = $catalogData['selected_year_id'] ?? null;
+            $track = $catalogData['selected_curriculum_type'] ?? null;
+            $sessions = max(1, (int) $package->units_count);
+            // نفس مصدر سعر صفحة المعلمين/الحجز حتى لا يختلف الإهداء عن الباقة.
+            $selection = $storefront->quoteForSelection($package, $sessions, $year, null, $track ? (string) $track : null, false);
+
+            return [
+                'unit' => (float) $selection['unit'],
+                'total' => (float) $selection['total'],
+                'currency' => (string) ($package->currencyCode() ?: platform_currency()),
+                'source' => ServiceSessionRateService::SOURCE_SELECTION,
+                'curriculum_type' => (string) ($track ?: ($package->curriculum_type ?? '')),
+                'academic_year_id' => $year,
+                'units' => $sessions,
+            ];
+        };
+
         if ($selectedPackage && $catalogData['packages']->every(fn ($row) => (int) ($row['id'] ?? 0) !== (int) $selectedPackage->id)) {
-            $extraQuote = $rates->quotePackage(
-                $selectedPackage,
-                $catalogData['selected_year_id'],
-                $catalogData['selected_curriculum_type']
-            );
+            $extraQuote = $quoteGift($selectedPackage);
             $catalogData['packages'] = collect([$this->giftPackageRow($selectedPackage, $extraQuote)])
                 ->concat($catalogData['packages'])
                 ->values();
         }
 
-        $quote = $selectedPackage
-            ? $rates->quotePackage(
-                $selectedPackage,
-                $catalogData['selected_year_id'],
-                $catalogData['selected_curriculum_type']
-            )
-            : null;
+        // وحّد أسعار صفوف الكتالوج الظاهرة مع quoteForSelection أيضاً.
+        $catalogData['packages'] = collect($catalogData['packages'] ?? [])
+            ->map(function ($row) use ($quoteGift) {
+                $model = $row['model'] ?? null;
+                if (! $model instanceof ServicePackage) {
+                    return $row;
+                }
+                $q = $quoteGift($model);
+                $row['display_price'] = $q['total'];
+                $row['display_unit'] = $q['unit'];
+                $row['currency'] = $q['currency'];
+
+                return $row;
+            })
+            ->values();
+
+        $quote = $selectedPackage ? $quoteGift($selectedPackage) : null;
 
         return view('public.gift-package', [
             'mcActive' => 'pricing',
